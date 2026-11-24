@@ -49,13 +49,33 @@ An AP study resource sharing platform where high school students self-studying A
   * `receiver_id` (uuid, references profiles.id)
   * `content` (text)
   * `created_at` (timestamp)
+  * Indexes: `messages_sender_idx` on `sender_id`, `messages_receiver_idx` on `receiver_id`. Also `admins(user_id)` and `moderators(user_id)` indexes to speed up staff lookups.
+  * Must stay in the `supabase_realtime` publication (see "Realtime requirements" below).
 
 ## Who can see what
 
 * `profiles`: All signed-in users can read profiles to view usernames. Users can only edit/insert their own profile record.
 * `resources`: All signed-in users can read all resource posts (public by default). Users can only insert, update, or delete resource posts where `user_id` matches their own authenticated ID, except Admins and Moderators who can delete reported/violating resources.
 * `admins` & `moderators`: Only staff members with appropriate role records can access the Admin Panel and Moderator Dashboard views.
-* `messages`: Authenticated staff and users can send direct messages to each other. Realtime Postgres changes listen across the `messages` table for instant updating and notifications.
+* `messages`:
+  * Any authenticated user can send a message where `sender_id` matches their own ID (INSERT policy "Users send messages": `auth.uid() = sender_id`).
+  * SELECT policy `messages_select`: a message is readable by its sender, its receiver, or any Admin/Moderator. Staff can read all conversations on purpose.
+  * The staff check uses the `public.is_staff()` function (`STABLE`, `SECURITY DEFINER`, `search_path = public`). It reads `admins` and `moderators` directly, skipping their own RLS, so Realtime does not run a chain of nested policy checks for every subscriber on every message. Execute is revoked from `public` and `anon` and granted to `authenticated`. `auth.uid()` and `is_staff()` are wrapped in `(select ...)` inside the policy.
+  * In the app, the Messages screen is only reachable by Admins and Moderators (`switchScreen()` restricts `reports` and `messages` to staff). Regular users still receive toast and browser notifications for incoming messages.
+
+## Realtime requirements
+
+* `public.messages` must be in the `supabase_realtime` publication. If it is missing, the channel still reports `SUBSCRIBED` but no events ever arrive.
+* Check with:
+  ```sql
+  select * from pg_publication_tables
+  where pubname = 'supabase_realtime' and tablename = 'messages';
+  ```
+* Re-add with:
+  ```sql
+  alter publication supabase_realtime add table public.messages;
+  ```
+* Chat delivery is handled entirely by Supabase Realtime (`postgres_changes`) straight from the browser. No Vercel function or server-side streaming is used, so the app works on GitHub Pages, Vercel, or localhost.
 
 ## Buckets
 
@@ -75,12 +95,12 @@ An AP study resource sharing platform where high school students self-studying A
 7. Add Resource View (modal interface for file selection up to 25 MB with real-time percentage progress bar)
 8. Main Admin Panel Screen (manage registered user profiles, view upload counts, flag status, ban/delete users, and assign moderators)
 9. Moderator Dashboard Screen (review unresolved moderation reports, access messaging directly from header controls, and resolve tickets)
-10. Messages View (direct messaging interface between staff and users with real-time message auto-refresh, thread auto-scrolling, and toast/browser notifications)
+10. Messages View (direct messaging interface between staff and users with live Supabase Realtime message updates, instant display of the sender's own message, thread auto-scrolling, and toast/browser notifications)
 
 ## Code files
 
 * `index.html`: Contains all page structural content and CSS styles, loading `config.js` before `app.js`.
-* `app.js`: Contains all JavaScript logic, including Supabase client initialization, Realtime channel subscriptions (`postgres_changes`), GitHub OAuth authentication, native XHR upload progress tracking, staff permissions/routing, and direct messaging logic.
+* `app.js`: Contains all JavaScript logic, including Supabase client initialization, Realtime channel subscriptions (`postgres_changes`), live chat rendering (`renderMessageHistory()`, `messageBubbleHTML()`, `appendLiveMessage()`), GitHub OAuth authentication, native XHR upload progress tracking, staff permissions/routing, and direct messaging logic.
 * `config.js`: Contains only the Supabase project URL and the publishable key (`SUPABASE_ANON_KEY`).
 
 ## Rules for every chat
@@ -102,17 +122,28 @@ GitHub Pages URL: to fill in
 
 ## Where we are right now
 
-Architecture restructured: dedicated search page, community resources view, working GitHub OAuth sign-in, real-time native upload progress bar tracking, 25 MB upload limit operational, Admin/Mod panels, active real-time messaging with live notifications, and Privacy Policy consent modal on first sign-in/sign-up fully configured.
+Architecture restructured: dedicated search page, community resources view, working GitHub OAuth sign-in, real-time native upload progress bar tracking, 25 MB upload limit operational, Admin/Mod panels, Privacy Policy consent modal on first sign-in/sign-up fully configured, and live direct messaging running on Supabase Realtime only (no Vercel streaming). Message delivery to the receiver takes about 2 seconds, down from about 20 seconds before the RLS fix. The sender sees their own message instantly.
 
 ## NOT doing, on purpose
 
 * Full-text search inside PDF/DOCX file contents (Requires server backend / OCR — Build 3/4).
 * External API integrations or AI file summarization (Build 3 / Build 4).
 * Email confirmation / Forgot Password emails (Supabase free tier email limit).
+* Vercel serverless HTML streaming for chat (`/api/chat-stream`). Removed because it only worked on Vercel and passed the access token in the URL. Supabase Realtime replaces it.
 
 ## Next thing I want to add
 
 Set up additional subject collections or enhance mobile drawer navigation.
+
+## Known notes and possible improvements
+
+* `/favicon.ico` 404 in the console is harmless. Add `<link rel="icon" href="data:,">` to `index.html` to silence it.
+* The Tailwind CDN warning in the console is cosmetic.
+* Temporary 522 errors on storage requests came from a Supabase incident and were unrelated to the chat.
+* If sign-in with GitHub is used on a new domain (for example GitHub Pages), add that URL under Supabase → Authentication → URL Configuration.
+* The `/api/chat-stream` file can be deleted from the repo. Nothing calls it.
+* Debug lines (`Realtime status` and `Realtime INSERT received` logs, `console.time('insert')`) can be removed once everything is stable.
+* Optional speedups not yet applied: a `receiver_id` filter on the Realtime subscription, a guard that stops the channel from being rebuilt on every auth event, a 10-second polling fallback, a single `createSignedUrls` batch call in `loadResources()`, and Supabase Broadcast for near-instant delivery.
 
 ## Change log
 
@@ -135,3 +166,10 @@ Set up additional subject collections or enhance mobile drawer navigation.
   - Added the Privacy Policy modal (`#privacy-policy-modal`) to `index.html` with scrollable policy terms and **Agree** / **Disagree** action buttons.
   - Added `promptPrivacyPolicy()` and `savePolicyDecision()` in `app.js` to display the policy on account creation or first sign-in (Email/Password, GitHub OAuth, and Demo Mode), saving `agreed_policy` (`true`/`false`) to Supabase `profiles` and signing out users who disagree.
   - Documented `agreed_policy` in `project.md`.
+* November 19, 2026:
+  - Moved live chat fully onto Supabase Realtime so it works on GitHub Pages, Vercel, and localhost. Removed `chatStreamController` from `state`, deleted `stopChatHtmlStream()` and all its calls, and deleted the old stream-based `renderMessageHistory()` and `renderMessageHistoryFallback()` (which fetched `/api/chat-stream` with the access token in the URL).
+  - Added `messageBubbleHTML()`, a new `renderMessageHistory()` (plain Supabase query, ignores results if the user switched chats mid-load), and `appendLiveMessage()` (appends only messages belonging to the open thread, skips duplicates via `data-msg-id`).
+  - Updated the Realtime INSERT handler in `subscribeToIncomingMessages()` to call `appendLiveMessage()`, and the `.subscribe()` callback to reload history on `SUBSCRIBED` so messages missed during a disconnect are caught up.
+  - Updated `sendChatMessage()` to use `.select().single()` and call `appendLiveMessage(data)` so the sender sees their message instantly.
+  - Fixed 20-second message delay in Supabase: the old `messages` SELECT policy ran `EXISTS` subqueries against `admins` and `moderators`, and the `moderators` policy queried `admins` again, chaining policy checks for every subscriber on every message. Added `public.is_staff()` (`SECURITY DEFINER`), replaced the `messages` SELECT policy with `messages_select` (sender, receiver, or staff), and added indexes on `messages(sender_id)`, `messages(receiver_id)`, `admins(user_id)`, and `moderators(user_id)`. The INSERT policy was left unchanged. Delivery dropped to about 2 seconds.
+  - Fixed live updates silently stopping: `public.messages` had dropped out of the `supabase_realtime` publication (channel showed `SUBSCRIBED` but no events arrived). Re-added it with `alter publication supabase_realtime add table public.messages;`. Added a "Realtime requirements" section to `project.md`.
