@@ -318,7 +318,7 @@ function toggleModViewMode() {
         btn?.classList.remove('bg-slate-700');
         btn?.classList.add('bg-amber-500');
         circle?.classList.add('translate-x-5');
-        switchScreen('reports');
+        switchScreen('admin-panel');
     } else {
         switchScreen('feed');
     }
@@ -597,12 +597,16 @@ async function handleUsernameSetup(username) {
     updateNavUI();
 }
 
+let resourcesLoadSeq = 0;
+
 async function loadResources() {
     if (state.isDemoMode) {
         state.resources = [...state.demoResources];
         renderAllViews();
         return;
     }
+
+    const loadId = ++resourcesLoadSeq;
 
     try {
         const { data: resourcesData, error } = await state.supabase.from('resources').select('*').order('created_at', { ascending: false });
@@ -612,18 +616,22 @@ async function loadResources() {
         const profileMap = {};
         if (profilesData) profilesData.forEach(p => { profileMap[p.id] = p.username; });
 
-        state.resources = await Promise.all((resourcesData || []).map(async (item) => {
-            let fileUrl = item.file_url;
-            if (item.file_path && state.supabase) {
-                const { data } = await state.supabase.storage.from(BUCKET_NAME).createSignedUrl(item.file_path, 3600);
-                if (data?.signedUrl) fileUrl = data.signedUrl;
-            }
-            return {
-                ...item,
-                file_url: fileUrl,
-                username: item.username || profileMap[item.user_id] || 'AP Student',
-                tags: Array.isArray(item.tags) ? item.tags : (item.tags ? item.tags.split(',').map(t => t.trim()) : [])
-            };
+        // One batched request for every signed URL (instead of one request per file)
+        const urlMap = {};
+        const paths = (resourcesData || []).map(r => r.file_path).filter(Boolean);
+        if (paths.length) {
+            const { data: signedList } = await state.supabase.storage.from(BUCKET_NAME).createSignedUrls(paths, 3600);
+            (signedList || []).forEach(entry => { if (entry.signedUrl && entry.path) urlMap[entry.path] = entry.signedUrl; });
+        }
+
+        // A newer load started while this one was running: drop this older result
+        if (loadId !== resourcesLoadSeq) return;
+
+        state.resources = (resourcesData || []).map(item => ({
+            ...item,
+            file_url: urlMap[item.file_path] || item.file_url,
+            username: item.username || profileMap[item.user_id] || 'AP Student',
+            tags: Array.isArray(item.tags) ? item.tags : (item.tags ? item.tags.split(',').map(t => t.trim()) : [])
         }));
 
         renderAllViews();
@@ -726,7 +734,7 @@ async function handleResourceUpload({ title, subject, tags, file }) {
         });
 
         const { data: signedData } = await state.supabase.storage.from(BUCKET_NAME).createSignedUrl(filePath, 3600 * 24 * 365);
-        const { error: dbError } = await state.supabase.from('resources').insert({
+        const { data: inserted, error: dbError } = await state.supabase.from('resources').insert({
             user_id: state.currentUser.id,
             username: state.currentProfile?.username || 'AP Student',
             title: title.trim(),
@@ -737,14 +745,32 @@ async function handleResourceUpload({ title, subject, tags, file }) {
             file_size: file.size,
             file_path: filePath,
             created_at: new Date().toISOString()
-        });
+        }).select().single();
 
         if (dbError) throw dbError;
+
+        // Show the new file right away from the row the insert returned
+        // (same approach as chat messages), instead of waiting for a full re-fetch.
+        const newRes = {
+            ...inserted,
+            file_url: signedData?.signedUrl || inserted.file_url,
+            username: inserted.username || state.currentProfile?.username || 'AP Student',
+            tags: Array.isArray(inserted.tags) ? inserted.tags : (inserted.tags ? inserted.tags.split(',').map(t => t.trim()) : [])
+        };
+        state.resources = [newRes, ...state.resources.filter(r => r.id !== newRes.id)];
 
         showToast('File published successfully!', 'success');
         resetAddResourceForm();
         switchScreen('feed');
-        await loadResources();
+        renderAllViews();
+
+        // Reconcile with the server in the background; never let it drop the new file
+        loadResources().then(() => {
+            if (!state.resources.some(r => r.id === newRes.id)) {
+                state.resources = [newRes, ...state.resources];
+                renderAllViews();
+            }
+        });
     } catch (error) {
         showPlainError(error.message || 'Error uploading file.');
     } finally {
@@ -801,14 +827,14 @@ function renderSingleFileCard(item) {
     } else if (['mp3', 'wav', 'm4a'].includes(fileExt)) {
         previewHTML = `<div class="mt-2 p-2 rounded-xl bg-slate-950 border border-slate-700/60"><audio controls class="w-full h-8"><source src="${escapeHTML(item.file_url)}"></audio></div>`;
     } else if (fileExt === 'pdf') {
-        previewHTML = `<div class="mt-2 p-2.5 rounded-xl bg-slate-950 border border-slate-700/60 flex items-center justify-between text-xs"><span class="text-rose-400 font-semibold"><i class="fa-solid fa-file-pdf"></i> PDF</span><a href="${escapeHTML(item.file_url)}" target="_blank" class="text-xs text-indigo-400 hover:underline">Open tab <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>`;
+        previewHTML = `<div class="mt-2 p-2.5 rounded-xl bg-slate-950 border border-slate-700/60 flex items-center justify-between text-xs"><span class="text-rose-400 font-semibold"><i class="fa-solid fa-file-pdf"></i> PDF</span><a href="${escapeHTML(item.file_url)}" target="_blank" class="text-xs text-emerald-400 hover:underline">Open tab <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>`;
     }
 
     return `
-        <div class="bg-slate-800/60 border border-slate-700/60 hover:border-indigo-500/50 rounded-2xl p-4 transition-all flex flex-col justify-between">
+        <div class="bg-slate-800/60 border border-slate-700/60 hover:border-emerald-600/50 rounded-2xl p-4 transition-all flex flex-col justify-between">
             <div>
                 <div class="flex items-start justify-between gap-2 mb-2">
-                    <span class="text-[11px] font-semibold px-2 py-0.5 bg-indigo-950 text-indigo-300 border border-indigo-800/60 rounded-lg truncate max-w-[150px]">${escapeHTML(item.subject)}</span>
+                    <span class="text-[11px] font-semibold px-2 py-0.5 bg-cyan-950 text-cyan-300 border border-cyan-800/60 rounded-lg truncate max-w-[150px]">${escapeHTML(item.subject)}</span>
                     <button onclick="toggleStarFile('${item.id}')" class="p-1 rounded-lg border ${isStarred ? 'bg-amber-500/20 text-amber-400 border-amber-500/50' : 'bg-slate-900 text-slate-500 border-slate-700'}"><i class="${isStarred ? 'fa-solid' : 'fa-regular'} fa-star text-xs"></i></button>
                 </div>
                 <h4 class="text-sm font-semibold text-slate-100 line-clamp-2 mb-1">${escapeHTML(item.title)}</h4>
@@ -816,9 +842,9 @@ function renderSingleFileCard(item) {
                 ${previewHTML}
             </div>
             <div class="pt-3 mt-3 border-t border-slate-700/40 flex items-center justify-between text-xs">
-                <span class="truncate font-semibold text-indigo-300">@${escapeHTML(item.username)}</span>
+                <span class="truncate font-semibold text-emerald-300">@${escapeHTML(item.username)}</span>
                 <div class="flex items-center gap-1.5">
-                    <a href="${escapeHTML(item.file_url)}" download="${escapeHTML(item.file_name)}" target="_blank" class="px-2 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-[11px] font-medium"><i class="fa-solid fa-download"></i> Download</a>
+                    <a href="${escapeHTML(item.file_url)}" download="${escapeHTML(item.file_name)}" target="_blank" class="px-2 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-medium"><i class="fa-solid fa-download"></i> Download</a>
                     ${(isOwner || state.isAdmin || state.isModerator) ? `<button onclick="confirmDeleteResource('${item.id}', '${escapeHTML(item.file_path || '')}')" class="p-1 text-rose-400 hover:bg-rose-950/60 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                 </div>
             </div>
@@ -868,8 +894,8 @@ function renderCommunityView() {
         return `
             <div class="space-y-3">
                 <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                    <h3 class="text-base font-bold text-indigo-300 flex items-center gap-2">
-                        <i class="fa-solid fa-book-bookmark text-indigo-500"></i> ${escapeHTML(subj)}
+                    <h3 class="text-base font-bold text-cyan-300 flex items-center gap-2">
+                        <i class="fa-solid fa-book-bookmark text-cyan-500"></i> ${escapeHTML(subj)}
                     </h3>
                     <span class="text-xs text-slate-500">${subjectFiles.length} file${subjectFiles.length === 1 ? '' : 's'}</span>
                 </div>
@@ -881,11 +907,48 @@ function renderCommunityView() {
     }).join('') || '<div class="py-12 text-center text-slate-500 text-xs">No community files available yet.</div>';
 }
 
+// Screens that live inside the shared staff layout (#screen-staff).
+// 'admin-panel' is the staff home (registered users list) for both Admin Mode and Mod Mode.
+const STAFF_SCREENS = ['admin-panel', 'reports', 'messages'];
+
+function getHomeLabel() {
+    if (state.adminViewActive) return 'Back to Admin Home';
+    if (state.modViewActive) return 'Back to Mod Home';
+    return 'Back to Home';
+}
+
+// Staff modes go to the staff home; everyone else goes to the main feed.
+// The only way from staff view to the main user view is the Admin/Mod Mode toggle.
+function goHome() {
+    if (state.adminViewActive || state.modViewActive) switchScreen('admin-panel');
+    else switchScreen('feed');
+}
+
+function updateBackButtonLabels() {
+    document.querySelectorAll('[data-back-label]').forEach(el => { el.textContent = getHomeLabel(); });
+}
+
+function updateStaffShellUI(screenName) {
+    const title = document.getElementById('staff-sidebar-title');
+    if (title) title.textContent = state.adminViewActive ? 'Admin Controls' : 'Mod Controls';
+
+    document.querySelectorAll('.staff-admin-only').forEach(el => {
+        el.classList.toggle('hidden', !state.adminViewActive);
+    });
+
+    const inactive = ['bg-slate-800', 'hover:bg-slate-700', 'text-slate-200', 'border-slate-700'];
+    const active = ['bg-emerald-700', 'text-white', 'border-emerald-600'];
+    [['staff-nav-reports', 'reports'], ['staff-nav-messages', 'messages']].forEach(([id, name]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const on = screenName === name;
+        inactive.forEach(c => el.classList.toggle(c, !on));
+        active.forEach(c => el.classList.toggle(c, on));
+    });
+}
+
 function switchScreen(screenName) {
-    if (screenName === 'admin-panel' && !state.isAdmin) {
-        showToast('Access denied: Admin permissions required.', 'error');
-        screenName = 'feed';
-    } else if (screenName === 'reports' && !state.isAdmin && !state.isModerator) {
+    if (STAFF_SCREENS.includes(screenName) && !state.isAdmin && !state.isModerator) {
         showToast('Access denied: Staff permissions required.', 'error');
         screenName = 'feed';
     }
@@ -896,7 +959,15 @@ function switchScreen(screenName) {
 
     state.activeScreen = screenName;
     document.querySelectorAll('.app-screen').forEach(el => el.classList.add('hidden'));
-    document.getElementById(`screen-${screenName}`)?.classList.remove('hidden');
+    if (STAFF_SCREENS.includes(screenName)) {
+        document.getElementById('screen-staff')?.classList.remove('hidden');
+        document.querySelectorAll('.staff-pane').forEach(el => el.classList.add('hidden'));
+        document.getElementById(`screen-${screenName}`)?.classList.remove('hidden');
+        updateStaffShellUI(screenName);
+    } else {
+        document.getElementById(`screen-${screenName}`)?.classList.remove('hidden');
+    }
+    updateBackButtonLabels();
     window.scrollTo({ top: 0, behavior: 'smooth' });
     updateNavUI();
 
@@ -959,7 +1030,7 @@ function populateSubjectFilters() {
         const allSubjects = ['ALL', ...AP_SUBJECTS];
         container.innerHTML = allSubjects.map(subj => `
             <button onclick="filterBySubject('${subj}')" class="px-3 py-1.5 text-xs font-medium rounded-xl transition-all border ${
-                state.selectedSubject === subj ? 'bg-indigo-600 text-white border-indigo-500 shadow-md' : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'
+                state.selectedSubject === subj ? 'bg-emerald-700 text-white border-emerald-600 shadow-md' : 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'
             }">
                 ${subj === 'ALL' ? 'All Subjects' : subj}
             </button>
@@ -1071,8 +1142,8 @@ async function loadAdminPanelData() {
                         </span>
                     </td>
                     <td class="p-3 flex items-center gap-1.5">
-                        <button onclick="openChatWithUser('${u.id}')" class="px-2 py-1 bg-indigo-600/20 hover:bg-indigo-600 text-indigo-300 border border-indigo-700/60 rounded text-[11px]"><i class="fa-solid fa-comment mr-1"></i> Message</button>
-                        <button onclick="banUserAction('${u.id}')" class="px-2 py-1 bg-rose-600/20 hover:bg-rose-600 text-rose-300 border border-rose-700/60 rounded text-[11px]">Ban</button>
+                        <button onclick="openChatWithUser('${u.id}')" class="px-2 py-1 bg-emerald-700/20 hover:bg-emerald-700 text-emerald-300 border border-emerald-700/60 rounded text-[11px]"><i class="fa-solid fa-comment mr-1"></i> Message</button>
+                        ${state.adminViewActive ? `<button onclick="banUserAction('${u.id}')" class="px-2 py-1 bg-rose-600/20 hover:bg-rose-600 text-rose-300 border border-rose-700/60 rounded text-[11px]">Ban</button>` : ''}
                     </td>
                 </tr>
             `;
@@ -1150,7 +1221,7 @@ async function loadUnresolvedReports() {
                 </div>
                 <div class="flex items-center gap-2">
                     <button onclick="openChatWithUser('${r.target_user_id}')" class="px-3 py-1 bg-slate-800 text-slate-300 rounded-lg">Message</button>
-                    <button onclick="resolveReport('${r.id}')" class="px-3 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg">Resolve</button>
+                    <button onclick="resolveReport('${r.id}')" class="px-3 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg">Resolve</button>
                 </div>
             </div>
         `).join('') || '<p class="text-xs text-slate-500 py-4 text-center">No unresolved reports.</p>';
@@ -1205,7 +1276,7 @@ function renderUsersListInMessages(profiles) {
     if (!listEl) return;
 
     listEl.innerHTML = (profiles || []).map(p => `
-        <div onclick="selectChatUser('${p.id}')" class="p-2 text-xs rounded-lg cursor-pointer flex items-center justify-between transition-colors ${state.selectedChatUserId === p.id ? 'bg-indigo-600 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800'}">
+        <div onclick="selectChatUser('${p.id}')" class="p-2 text-xs rounded-lg cursor-pointer flex items-center justify-between transition-colors ${state.selectedChatUserId === p.id ? 'bg-emerald-700 text-white font-semibold' : 'text-slate-300 hover:bg-slate-800'}">
             <span>@${escapeHTML(p.username || 'User')}</span>
         </div>
     `).join('') || '<p class="text-xs text-slate-500">No matching users found.</p>';
@@ -1235,7 +1306,7 @@ function messageBubbleHTML(m) {
     const isMe = m.sender_id === state.currentUser.id;
     return `
         <div data-msg-id="${escapeHTML(m.id)}" class="flex ${isMe ? 'justify-end' : 'justify-start'}">
-            <div class="max-w-xs px-3 py-2 rounded-xl text-xs ${isMe ? 'bg-indigo-600 text-white' : 'bg-slate-800 text-slate-200'}">
+            <div class="max-w-xs px-3 py-2 rounded-xl text-xs ${isMe ? 'bg-emerald-700 text-white' : 'bg-slate-800 text-slate-200'}">
                 ${escapeHTML(m.content)}
             </div>
         </div>`;
@@ -1246,7 +1317,7 @@ async function renderMessageHistory() {
     if (!historyEl || !state.selectedChatUserId) return;
 
     if (state.isDemoMode) {
-        historyEl.innerHTML = `<div class="p-2 bg-indigo-900/40 rounded-xl text-xs text-indigo-200">Hello staff! Please check the physics notes.</div>`;
+        historyEl.innerHTML = `<div class="p-2 bg-emerald-900/40 rounded-xl text-xs text-emerald-200">Hello staff! Please check the physics notes.</div>`;
         return;
     }
 

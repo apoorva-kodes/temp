@@ -9,7 +9,15 @@
     <script>
         tailwind.config = {
             darkMode: 'class',
-            theme: { extend: { fontFamily: { sans: ['Inter', 'sans-serif'] } } }
+            theme: { extend: {
+                fontFamily: { sans: ['Inter', 'sans-serif'] },
+                colors: {
+                    slate: {
+                        50: '#f2f8f8', 100: '#e1eeee', 200: '#c5dcdd', 300: '#9fc0c3', 400: '#7499a0',
+                        500: '#55767e', 600: '#3f5d66', 700: '#2c4750', 800: '#1a3039', 900: '#0e1f27', 950: '#06121a'
+                    }
+                }
+            } }
         }
     </script>
 
@@ -20,14 +28,21 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <style>
-        body { font-family: 'Inter', sans-serif; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #06121a;
+            background-image:
+                radial-gradient(900px 500px at 8% -5%, rgba(5, 150, 105, 0.18), transparent 60%),
+                radial-gradient(800px 500px at 100% 0%, rgba(8, 145, 178, 0.16), transparent 55%);
+            background-attachment: fixed;
+        }
         ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #0f172a; }
-        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        ::-webkit-scrollbar-track { background: #0e1f27; }
+        ::-webkit-scrollbar-thumb { background: #2c4750; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3f5d66; }
     </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-full flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+<body class="text-slate-100 min-h-full flex flex-col antialiased selection:bg-emerald-600 selection:text-white">
 
     <!-- Top Navigation Header -->
     <header class="sticky top-0 z-40 bg-slate-900/80 backdrop-blur-md border-b border-slate-800">
@@ -35,20 +50,20 @@
             
             <!-- Brand Logo + Community Resources Button + Admin/Mod Toggles -->
             <div class="flex items-center gap-4">
-                <div class="flex items-center gap-3 cursor-pointer" onclick="switchScreen('feed')">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+                <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-700 to-cyan-600 flex items-center justify-center text-white shadow-lg shadow-emerald-600/20">
                         <i class="fa-solid fa-graduation-cap text-lg"></i>
                     </div>
                     <div>
-                        <h1 class="text-lg font-bold bg-gradient-to-r from-white via-slate-200 to-indigo-300 bg-clip-text text-transparent">
+                        <h1 class="text-lg font-bold bg-gradient-to-r from-white via-slate-200 to-emerald-300 bg-clip-text text-transparent">
                             AP Study Hub
                         </h1>
-                        <p class="text-[10px] text-indigo-400 font-medium tracking-wide">PHYSICS • CALC • AP NOTES</p>
+                        <p class="text-[10px] text-emerald-400 font-medium tracking-wide">PHYSICS • CALC • AP NOTES</p>
                     </div>
                 </div>
 
-                <button onclick="switchScreen('community')" class="px-3 py-1.5 text-xs font-semibold bg-indigo-950/80 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 rounded-xl transition-all flex items-center gap-2 shadow-sm">
-                    <i class="fa-solid fa-users text-indigo-400"></i> Browse Community Resources
+                <button onclick="switchScreen('community')" class="px-3 py-1.5 text-xs font-semibold bg-emerald-950/80 hover:bg-emerald-900 text-emerald-300 border border-emerald-700/60 rounded-xl transition-all flex items-center gap-2 shadow-sm">
+                    <i class="fa-solid fa-users text-emerald-400"></i> Browse Community Resources
                 </button>
 
                 <!-- Admin View Toggle Switch (Visible only to logged in Admins) -->
@@ -70,8 +85,8 @@
 
             <!-- User Status & Top Page Username Display -->
             <div id="user-nav-section" class="hidden flex-row items-center gap-3 shrink-0">
-                <span id="header-username-badge" class="text-xs font-semibold bg-indigo-950/90 text-indigo-300 border border-indigo-700/70 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
-                    <i class="fa-solid fa-circle-user text-indigo-400 text-sm"></i>
+                <span id="header-username-badge" class="text-xs font-semibold bg-emerald-950/90 text-emerald-300 border border-emerald-700/70 px-3 py-1.5 rounded-xl flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-circle-user text-emerald-400 text-sm"></i>
                     <span id="top-username-display">@username</span>
                 </span>
                 <span id="nav-user-badge" class="text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 px-3 py-1.5 rounded-xl hidden sm:flex items-center gap-1.5">
@@ -105,7 +120,7 @@
         <section id="screen-auth" class="app-screen max-w-md mx-auto py-8">
             <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
                 <div class="text-center mb-6">
-                    <div class="w-14 h-14 rounded-2xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <div class="w-14 h-14 rounded-2xl bg-emerald-700/20 text-emerald-400 border border-emerald-600/30 flex items-center justify-center mx-auto mb-3 text-2xl">
                         <i class="fa-solid fa-lock"></i>
                     </div>
                     <h2 id="auth-title" class="text-2xl font-bold text-white mb-1">Sign In to AP Hub</h2>
@@ -120,11 +135,11 @@
                 <form id="auth-form" class="space-y-4">
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1.5">Email Address</label>
-                        <input type="email" id="auth-email" required placeholder="student@highschool.edu" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        <input type="email" id="auth-email" required placeholder="student@highschool.edu" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-600">
                     </div>
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1.5">Password</label>
-                        <input type="password" id="auth-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        <input type="password" id="auth-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-600">
                     </div>
 
                     <div id="password-rules-box" class="hidden p-3 bg-slate-950/60 rounded-xl border border-slate-800/80 space-y-1">
@@ -136,7 +151,7 @@
                     </div>
 
                     <div class="flex gap-3 pt-1">
-                        <button id="signin-btn" type="button" class="flex-1 py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-indigo-600/20">Sign In</button>
+                        <button id="signin-btn" type="button" class="flex-1 py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-emerald-700/20">Sign In</button>
                         <button id="signup-btn" type="button" class="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-sm rounded-xl transition-all border border-slate-700">Sign Up</button>
                     </div>
                 </form>
@@ -153,7 +168,7 @@
         <section id="screen-username-setup" class="app-screen hidden max-w-md mx-auto py-8">
             <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl">
                 <div class="text-center mb-6">
-                    <div class="w-14 h-14 rounded-2xl bg-violet-600/20 text-violet-400 border border-violet-500/30 flex items-center justify-center mx-auto mb-3 text-2xl">
+                    <div class="w-14 h-14 rounded-2xl bg-cyan-700/20 text-cyan-400 border border-cyan-600/30 flex items-center justify-center mx-auto mb-3 text-2xl">
                         <i class="fa-solid fa-id-badge"></i>
                     </div>
                     <h2 class="text-2xl font-bold text-white mb-1">Choose Username</h2>
@@ -165,12 +180,12 @@
                         <label class="block text-xs font-medium text-slate-300 mb-1.5">Username Handle</label>
                         <div class="relative">
                             <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500 text-sm font-semibold">@</span>
-                            <input type="text" id="setup-username-input" required placeholder="mrtortilla" class="w-full pl-8 pr-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+                            <input type="text" id="setup-username-input" required placeholder="mrtortilla" class="w-full pl-8 pr-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600">
                         </div>
                         <p id="username-error-msg" class="text-xs text-rose-400 font-medium mt-1.5 hidden"></p>
                     </div>
 
-                    <button type="submit" id="save-username-btn" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-indigo-600/20">
+                    <button type="submit" id="save-username-btn" class="w-full py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-semibold text-sm rounded-xl transition-all shadow-lg shadow-emerald-700/20">
                         Complete Setup
                     </button>
                 </form>
@@ -182,11 +197,11 @@
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col md:flex-row items-center justify-between gap-4">
                 <div class="relative w-full md:w-96">
                     <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
-                    <input type="text" id="home-search-trigger" readonly onclick="switchScreen('search')" placeholder="Click here to search titles, AP subjects, or tags..." class="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder-slate-500 cursor-pointer focus:outline-none focus:border-indigo-500">
+                    <input type="text" id="home-search-trigger" readonly onclick="switchScreen('search')" placeholder="Click here to search titles, AP subjects, or tags..." class="w-full pl-10 pr-4 py-2 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder-slate-500 cursor-pointer focus:outline-none focus:border-emerald-600">
                 </div>
 
                 <div class="flex items-center justify-between w-full md:w-auto gap-4">
-                    <button onclick="switchScreen('add-resource')" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-all shadow-md shadow-indigo-600/20 flex items-center gap-1.5">
+                    <button onclick="switchScreen('add-resource')" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl transition-all shadow-md shadow-emerald-700/20 flex items-center gap-1.5">
                         <i class="fa-solid fa-plus"></i> Add file
                     </button>
                 </div>
@@ -205,7 +220,7 @@
             <!-- My Files Section -->
             <div class="space-y-4">
                 <div class="flex items-center gap-2 pb-2 border-b border-slate-800">
-                    <i class="fa-solid fa-folder-user text-indigo-400 text-lg"></i>
+                    <i class="fa-solid fa-folder-user text-emerald-400 text-lg"></i>
                     <h2 class="text-lg font-bold text-slate-100">My Files</h2>
                     <span id="my-files-count" class="text-xs text-slate-400 font-medium">(0)</span>
                 </div>
@@ -229,7 +244,7 @@
                 <div class="space-y-4">
                     <div class="relative w-full">
                         <i class="fa-solid fa-magnifying-glass absolute left-4 top-1/2 -translate-y-1/2 text-slate-500 text-base"></i>
-                        <input type="text" id="dedicated-search-input" placeholder="Type keywords, topics (e.g., FRQ, Gauss Law)..." class="w-full pl-11 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-2xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                        <input type="text" id="dedicated-search-input" placeholder="Type keywords, topics (e.g., FRQ, Gauss Law)..." class="w-full pl-11 pr-4 py-3 bg-slate-950 border border-slate-800 rounded-2xl text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-600">
                     </div>
 
                     <div>
@@ -242,7 +257,7 @@
             <div class="space-y-4">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-800">
                     <h3 class="text-base font-bold text-slate-100 flex items-center gap-2">
-                        <i class="fa-solid fa-list-check text-indigo-400"></i> Search Results
+                        <i class="fa-solid fa-list-check text-emerald-400"></i> Search Results
                     </h3>
                     <span id="search-results-count" class="text-xs text-slate-400 font-medium">0 files found</span>
                 </div>
@@ -257,8 +272,8 @@
                     <h2 class="text-2xl font-bold text-white mb-1">Browse Community Resources</h2>
                     <p class="text-xs text-slate-400">Viewing the top 10 most recent files uploaded by students for each AP subject</p>
                 </div>
-                <button onclick="switchScreen('feed')" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-colors">
-                    <i class="fa-solid fa-arrow-left mr-1"></i> Back to Home
+                <button onclick="goHome()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-colors">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> <span data-back-label>Back to Home</span>
                 </button>
             </div>
 
@@ -281,29 +296,29 @@
                 <form id="add-resource-form" class="space-y-5">
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1.5">Resource Title *</label>
-                        <input type="text" id="res-title-input" required placeholder="e.g., AP Physics C Gauss Law Progress Check Solution" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+                        <input type="text" id="res-title-input" required placeholder="e.g., AP Physics C Gauss Law Progress Check Solution" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600">
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-medium text-slate-300 mb-1.5">AP Subject *</label>
-                            <select id="res-subject-select" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-indigo-500"></select>
+                            <select id="res-subject-select" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600"></select>
                         </div>
                         <div>
                             <label class="block text-xs font-medium text-slate-300 mb-1.5">Tags (Comma Separated)</label>
-                            <input type="text" id="res-tags-input" placeholder="e.g. FRQ, Gauss Law, Notes" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-indigo-500">
+                            <input type="text" id="res-tags-input" placeholder="e.g. FRQ, Gauss Law, Notes" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-800 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600">
                         </div>
                     </div>
 
                     <div>
                         <label class="block text-xs font-medium text-slate-300 mb-1.5">Attach File (Max 25 MB) *</label>
-                        <div class="relative border-2 border-dashed border-slate-700 hover:border-indigo-500/60 rounded-2xl p-6 text-center bg-slate-950/50 transition-colors">
+                        <div class="relative border-2 border-dashed border-slate-700 hover:border-emerald-600/60 rounded-2xl p-6 text-center bg-slate-950/50 transition-colors">
                             <input type="file" id="res-file-input" required accept=".jpg,.jpeg,.png,.webp,.gif,video/*,audio/*,.pdf" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="handleFileSelect(this)">
                             <div class="space-y-2">
-                                <i class="fa-solid fa-cloud-arrow-up text-3xl text-indigo-400"></i>
+                                <i class="fa-solid fa-cloud-arrow-up text-3xl text-emerald-400"></i>
                                 <p class="text-xs text-slate-300 font-medium">Click or drag file to upload</p>
                                 <p class="text-[11px] text-slate-500">Allowed: JPG, PNG, WEBP, GIF, Video, Audio, PDF — Limit: 25 MB</p>
-                                <p id="selected-file-name" class="text-xs font-semibold text-indigo-300 pt-2">No file chosen</p>
+                                <p id="selected-file-name" class="text-xs font-semibold text-emerald-300 pt-2">No file chosen</p>
                             </div>
                         </div>
 
@@ -311,17 +326,17 @@
                         <div id="upload-progress-container" class="hidden mt-4 space-y-1.5">
                             <div class="flex items-center justify-between text-xs">
                                 <span class="text-slate-400 font-medium">Uploading file to storage...</span>
-                                <span id="upload-progress-percent" class="text-indigo-400 font-bold">0%</span>
+                                <span id="upload-progress-percent" class="text-emerald-400 font-bold">0%</span>
                             </div>
                             <div class="w-full bg-slate-800 h-2.5 rounded-full overflow-hidden border border-slate-700">
-                                <div id="upload-progress-bar" class="bg-indigo-500 h-full w-0 transition-all duration-150"></div>
+                                <div id="upload-progress-bar" class="bg-emerald-600 h-full w-0 transition-all duration-150"></div>
                             </div>
                         </div>
                     </div>
 
                     <div class="pt-2 flex justify-end gap-3">
                         <button type="button" onclick="switchScreen('feed')" class="px-5 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl">Cancel</button>
-                        <button type="submit" id="add-file-submit-btn" class="px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-50">
+                        <button type="submit" id="add-file-submit-btn" class="px-6 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-700/20 disabled:opacity-50">
                             <i class="fa-solid fa-plus mr-1"></i> Add file
                         </button>
                     </div>
@@ -329,111 +344,106 @@
             </div>
         </section>
 
-        <!-- SCREEN 7: Main Admin Panel Screen -->
-        <section id="screen-admin-panel" class="app-screen hidden space-y-6">
+        <!-- STAFF LAYOUT (shared by Admin Mode and Mod Mode): sidebar + Users / Reports / Messages panes -->
+        <section id="screen-staff" class="app-screen hidden">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <!-- Sidebar -->
-                <div class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4">
-                    <h3 class="text-sm font-bold text-indigo-400 uppercase tracking-wider">Admin Controls</h3>
+                <aside class="bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 md:self-start">
+                    <h3 id="staff-sidebar-title" class="text-sm font-bold text-emerald-400 uppercase tracking-wider">Admin Controls</h3>
                     <div class="space-y-2">
-                        <button onclick="openAddModeratorModal()" class="w-full px-4 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-2">
+                        <button id="staff-nav-reports" onclick="switchScreen('reports')" class="w-full px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 border">
+                            <i class="fa-solid fa-flag text-amber-400"></i> Reports
+                        </button>
+                        <button id="staff-nav-messages" onclick="switchScreen('messages')" class="w-full px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 border">
+                            <i class="fa-solid fa-comments text-cyan-400"></i> Messages
+                        </button>
+                    </div>
+                    <div class="staff-admin-only hidden pt-4 border-t border-slate-800">
+                        <button onclick="openAddModeratorModal()" class="w-full px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl transition-all flex items-center gap-2">
                             <i class="fa-solid fa-user-plus"></i> Add Moderator
                         </button>
-                        <button onclick="switchScreen('messages')" class="w-full px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 border border-slate-700">
-                            <i class="fa-solid fa-comments"></i> Messages Page
-                        </button>
-                        <button onclick="switchScreen('reports')" class="w-full px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-amber-400 text-xs font-semibold rounded-xl transition-all flex items-center gap-2 border border-slate-700">
-                            <i class="fa-solid fa-flag"></i> Unresolved Reports
-                        </button>
                     </div>
-                </div>
-                
-                <!-- Main registered users list -->
-                <div class="md:col-span-3 bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
-                    <div class="flex items-center justify-between pb-4 border-b border-slate-800">
-                        <h2 class="text-xl font-bold text-white">Registered Users</h2>
-                        <span id="admin-user-count" class="text-xs text-slate-400 font-medium">Loading users...</span>
-                    </div>
-                    <div class="overflow-x-auto">
-                        <table class="w-full text-left text-xs text-slate-300">
-                            <thead class="bg-slate-950 text-slate-400 uppercase border-b border-slate-800">
-                                <tr>
-                                    <th class="p-3">User ID</th>
-                                    <th class="p-3">Username</th>
-                                    <th class="p-3">Uploaded Files</th>
-                                    <th class="p-3">Flagged Recently</th>
-                                    <th class="p-3">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody id="admin-users-table-body" class="divide-y divide-slate-800">
-                                <tr><td colspan="5" class="p-4 text-center text-slate-500">Loading user records...</td></tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </section>
+                </aside>
 
-        <!-- SCREEN 8: Reports View -->
-        <section id="screen-reports" class="app-screen hidden space-y-6">
-            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
-                <div class="flex items-center justify-between pb-4 border-b border-slate-800">
-                    <div>
-                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                            <i class="fa-solid fa-flag text-amber-400"></i> Moderator Dashboard
-                        </h2>
-                        <p class="text-xs text-slate-400">Review moderation reports and message users or staff</p>
+                <div class="md:col-span-3 min-w-0">
+                    <!-- Pane: Registered users (default staff home) -->
+                    <div id="screen-admin-panel" class="staff-pane hidden bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+                        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                            <h2 class="text-xl font-bold text-white">Registered Users</h2>
+                            <span id="admin-user-count" class="text-xs text-slate-400 font-medium">Loading users...</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-950 text-slate-400 uppercase border-b border-slate-800">
+                                    <tr>
+                                        <th class="p-3">User ID</th>
+                                        <th class="p-3">Username</th>
+                                        <th class="p-3">Uploaded Files</th>
+                                        <th class="p-3">Flagged Recently</th>
+                                        <th class="p-3">Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="admin-users-table-body" class="divide-y divide-slate-800">
+                                    <tr><td colspan="5" class="p-4 text-center text-slate-500">Loading user records...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                    <div class="flex items-center gap-2">
-                        <button onclick="switchScreen('messages')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5">
-                            <i class="fa-solid fa-comments"></i> Messages
-                        </button>
-                        <button onclick="switchScreen('feed')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl">
-                            <i class="fa-solid fa-arrow-left mr-1"></i> Back to Home
-                        </button>
-                    </div>
-                </div>
-                <div id="reports-list-container" class="space-y-3">
-                    <p class="text-xs text-slate-500 py-4 text-center">Loading unresolved reports...</p>
-                </div>
-            </div>
-        </section>
 
-        <!-- SCREEN 9: Messages View -->
-        <section id="screen-messages" class="app-screen hidden max-w-4xl mx-auto py-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4 shadow-2xl">
-                <div class="flex items-center justify-between pb-4 border-b border-slate-800">
-                    <div>
-                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                            <i class="fa-solid fa-comments text-indigo-400"></i> Staff & User Direct Messaging
-                            <span id="msg-stream-status" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-700/60">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live HTML Stream
-                            </span>
-                        </h2>
-                        <p class="text-xs text-slate-400">Communicate directly with staff and community users</p>
-                    </div>
-                    <button onclick="switchScreen('feed')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-colors">
-                        <i class="fa-solid fa-arrow-left mr-1"></i> Back to Home
-                    </button>
-                </div>
-                
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 h-96 min-h-0 overflow-hidden">
-                    <div class="border-r border-slate-800 pr-4 flex flex-col gap-3 min-h-0 overflow-hidden">
-                        <div class="relative shrink-0">
-                            <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-                            <input type="text" id="msg-user-search-input" oninput="filterMessageUsersList(this.value)" placeholder="Search username..." class="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-indigo-500">
+                    <!-- Pane: Reports -->
+                    <div id="screen-reports" class="staff-pane hidden bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+                        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                            <div>
+                                <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-flag text-amber-400"></i> Reports
+                                </h2>
+                                <p class="text-xs text-slate-400">Review unresolved moderation reports</p>
+                            </div>
+                            <button onclick="goHome()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-colors">
+                                <i class="fa-solid fa-arrow-left mr-1"></i> <span data-back-label>Back to Admin Home</span>
+                            </button>
                         </div>
-                        <div class="flex-1 min-h-0 space-y-1 overflow-y-auto pr-1" id="msg-users-list">
-                            <p class="text-xs text-slate-500">Loading conversation list...</p>
+                        <div id="reports-list-container" class="space-y-3">
+                            <p class="text-xs text-slate-500 py-4 text-center">Loading unresolved reports...</p>
                         </div>
                     </div>
-                    <div class="md:col-span-2 flex flex-col justify-between bg-slate-950 rounded-2xl p-4 border border-slate-800 min-h-0 overflow-hidden">
-                        <div id="msg-history-container" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-2">
-                            <p class="text-xs text-slate-500 text-center py-10">Select a user from the left sidebar to start messaging</p>
+
+                    <!-- Pane: Messages -->
+                    <div id="screen-messages" class="staff-pane hidden bg-slate-900 border border-slate-800 rounded-3xl p-6 space-y-4">
+                        <div class="flex items-center justify-between pb-4 border-b border-slate-800">
+                            <div>
+                                <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                                    <i class="fa-solid fa-comments text-cyan-400"></i> Staff & User Direct Messaging
+                                    <span id="msg-stream-status" class="hidden items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-950/80 text-emerald-400 border border-emerald-700/60">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Live HTML Stream
+                                    </span>
+                                </h2>
+                                <p class="text-xs text-slate-400">Communicate directly with staff and community users</p>
+                            </div>
+                            <button onclick="goHome()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold rounded-xl transition-colors">
+                                <i class="fa-solid fa-arrow-left mr-1"></i> <span data-back-label>Back to Admin Home</span>
+                            </button>
                         </div>
-                        <div class="pt-3 flex gap-2 border-t border-slate-800 shrink-0">
-                            <input type="text" id="msg-input" onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatMessage();}" placeholder="Type message..." class="flex-1 px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-100 focus:outline-none focus:border-indigo-500">
-                            <button onclick="sendChatMessage()" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl transition-colors">Send</button>
+
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 h-96 min-h-0 overflow-hidden">
+                            <div class="border-r border-slate-800 pr-4 flex flex-col gap-3 min-h-0 overflow-hidden">
+                                <div class="relative shrink-0">
+                                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+                                    <input type="text" id="msg-user-search-input" oninput="filterMessageUsersList(this.value)" placeholder="Search username..." class="w-full pl-8 pr-3 py-1.5 bg-slate-950 border border-slate-800 rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-600">
+                                </div>
+                                <div class="flex-1 min-h-0 space-y-1 overflow-y-auto pr-1" id="msg-users-list">
+                                    <p class="text-xs text-slate-500">Loading conversation list...</p>
+                                </div>
+                            </div>
+                            <div class="md:col-span-2 flex flex-col justify-between bg-slate-950 rounded-2xl p-4 border border-slate-800 min-h-0 overflow-hidden">
+                                <div id="msg-history-container" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-2">
+                                    <p class="text-xs text-slate-500 text-center py-10">Select a user from the left sidebar to start messaging</p>
+                                </div>
+                                <div class="pt-3 flex gap-2 border-t border-slate-800 shrink-0">
+                                    <input type="text" id="msg-input" onkeydown="if(event.key==='Enter'){event.preventDefault();sendChatMessage();}" placeholder="Type message..." class="flex-1 px-3 py-2 bg-slate-900 border border-slate-800 rounded-xl text-xs text-slate-100 focus:outline-none focus:border-emerald-600">
+                                    <button onclick="sendChatMessage()" class="px-4 py-2 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl transition-colors">Send</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -446,7 +456,7 @@
     <div id="privacy-policy-modal" class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4 hidden">
         <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-7 max-w-lg w-full space-y-4 shadow-2xl">
             <div class="flex items-center gap-3 pb-3 border-b border-slate-800">
-                <div class="w-10 h-10 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-lg shrink-0">
+                <div class="w-10 h-10 rounded-xl bg-emerald-700/20 text-emerald-400 border border-emerald-600/30 flex items-center justify-center text-lg shrink-0">
                     <i class="fa-solid fa-shield-halved"></i>
                 </div>
                 <div>
@@ -457,7 +467,7 @@
 
             <div class="max-h-72 overflow-y-auto pr-2 space-y-3 text-xs text-slate-300 leading-relaxed bg-slate-950/70 p-4 rounded-2xl border border-slate-800">
                 <div>
-                    <h4 class="font-bold text-indigo-300 mb-1">1. What We Save and Why</h4>
+                    <h4 class="font-bold text-emerald-300 mb-1">1. What We Save and Why</h4>
                     <ul class="list-disc pl-4 space-y-1 text-slate-400">
                         <li><strong class="text-slate-200">Account Info:</strong> Your username and the time your profile was created (not your password) to identify you to other users. Users signing in with GitHub OAuth do not use passwords.</li>
                         <li><strong class="text-slate-200">Uploaded Resources:</strong> File types, titles, and descriptions of uploads for organized storage, malware prevention, moderation, and easier search.</li>
@@ -465,18 +475,18 @@
                     </ul>
                 </div>
                 <div>
-                    <h4 class="font-bold text-indigo-300 mb-1">2. Who Can See Your Data</h4>
+                    <h4 class="font-bold text-emerald-300 mb-1">2. Who Can See Your Data</h4>
                     <ul class="list-disc pl-4 space-y-1 text-slate-400">
                         <li><strong class="text-slate-200">You:</strong> You can access all of your own data except moderation reports for privacy and security reasons.</li>
                         <li><strong class="text-slate-200">Moderators & Admins:</strong> Staff can access platform data for moderation, except sensitive login credentials such as passwords or GitHub account data.</li>
                     </ul>
                 </div>
                 <div>
-                    <h4 class="font-bold text-indigo-300 mb-1">3. How to Delete Your Data</h4>
+                    <h4 class="font-bold text-emerald-300 mb-1">3. How to Delete Your Data</h4>
                     <p class="text-slate-400">Open the <strong class="text-slate-200">Settings</strong> section in the top-right menu bar and click the <strong class="text-slate-200">Delete My Data</strong> button.</p>
                 </div>
                 <div>
-                    <h4 class="font-bold text-indigo-300 mb-1">4. What We Never Save</h4>
+                    <h4 class="font-bold text-emerald-300 mb-1">4. What We Never Save</h4>
                     <ul class="list-disc pl-4 space-y-1 text-slate-400">
                         <li>Location data or device data.</li>
                         <li>Your password (encrypted and managed securely by Supabase).</li>
@@ -488,7 +498,7 @@
                 <button id="policy-disagree-btn" type="button" class="flex-1 py-2.5 bg-slate-800 hover:bg-rose-950/70 hover:text-rose-300 text-slate-300 border border-slate-700 text-xs font-semibold rounded-xl transition-colors">
                     Disagree
                 </button>
-                <button id="policy-agree-btn" type="button" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow-lg shadow-indigo-600/20 transition-colors">
+                <button id="policy-agree-btn" type="button" class="flex-1 py-2.5 bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold rounded-xl shadow-lg shadow-emerald-700/20 transition-colors">
                     Agree
                 </button>
             </div>
@@ -522,7 +532,7 @@
             </div>
             <div class="flex gap-2 pt-2">
                 <button onclick="closeAddModeratorModal()" class="flex-1 py-2 bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl">Cancel</button>
-                <button onclick="submitAddModerator()" class="flex-1 py-2 bg-indigo-600 text-white text-xs font-semibold rounded-xl">Add</button>
+                <button onclick="submitAddModerator()" class="flex-1 py-2 bg-emerald-700 text-white text-xs font-semibold rounded-xl">Add</button>
             </div>
         </div>
     </div>
@@ -530,7 +540,7 @@
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5"></div>
 
     <div id="loading-overlay" class="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex flex-col items-center justify-center gap-3 hidden">
-        <div class="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+        <div class="w-10 h-10 border-4 border-emerald-600/30 border-t-emerald-600 rounded-full animate-spin"></div>
         <p id="loading-text" class="text-xs font-medium text-slate-300">Processing...</p>
     </div>
 
