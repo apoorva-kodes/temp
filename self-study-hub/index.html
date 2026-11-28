@@ -546,5 +546,64 @@
 
     <script src="config.js"></script>
     <script src="app.js"></script>
+
+    <!-- Report User Modal -->
+    <div id="report-user-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
+        <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-xl">
+
+            <h2 class="text-lg font-bold text-white mb-2">
+                Report User
+            </h2>
+
+            <p id="report-target-label" class="text-xs text-slate-400 mb-4">
+                You are reporting this user.
+            </p>
+
+            <form id="report-user-form" class="space-y-4">
+
+                <input type="hidden" id="report-target-user-id">
+
+                <div>
+                    <label for="report-reason-input" class="block text-xs font-semibold text-slate-300 mb-2">
+                        Why are you reporting this user?
+                    </label>
+
+                    <textarea
+                        id="report-reason-input"
+                        required
+                        minlength="5"
+                        maxlength="1000"
+                        rows="5"
+                        placeholder="Explain the reason for your report..."
+                        class="w-full rounded-xl bg-slate-950 border border-slate-700 p-3 text-sm text-white focus:outline-none focus:border-rose-500 resize-none"
+                    ></textarea>
+
+                    <p class="text-[10px] text-slate-500 mt-1">
+                        Please provide a clear and accurate explanation.
+                    </p>
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <button
+                        type="button"
+                        id="report-cancel-btn"
+                        class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs"
+                    >
+                        Cancel
+                    </button>
+
+                    <button
+                        type="submit"
+                        id="report-submit-btn"
+                        class="px-4 py-2 rounded-lg bg-rose-700 hover:bg-rose-600 text-white text-xs font-semibold"
+                    >
+                        Submit Report
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
 </body>
 </html>

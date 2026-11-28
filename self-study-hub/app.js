@@ -845,6 +845,13 @@ function renderSingleFileCard(item) {
                 <span class="truncate font-semibold text-emerald-300">@${escapeHTML(item.username)}</span>
                 <div class="flex items-center gap-1.5">
                     <a href="${escapeHTML(item.file_url)}" download="${escapeHTML(item.file_name)}" target="_blank" class="px-2 py-1 bg-emerald-700 hover:bg-emerald-600 text-white rounded-lg text-[11px] font-medium"><i class="fa-solid fa-download"></i> Download</a>
+
+                    ${(!isOwner && item.user_id && state.currentUser && item.user_id !== state.currentUser.id) ? `
+                        <button type="button" onclick="openReportModal('${item.user_id}')" class="px-2 py-1 bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/60 rounded-lg text-[11px] font-medium">
+                            <i class="fa-solid fa-flag mr-1"></i>Report
+                        </button>
+                    ` : ''}
+
                     ${(isOwner || state.isAdmin || state.isModerator) ? `<button onclick="confirmDeleteResource('${item.id}', '${escapeHTML(item.file_path || '')}')" class="p-1 text-rose-400 hover:bg-rose-950/60 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                 </div>
             </div>
@@ -1016,6 +1023,13 @@ function setupEventListeners() {
             sendChatMessage();
         }
     });
+    
+    document.getElementById('report-user-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        submitUserReport();
+    });
+
+    document.getElementById('report-cancel-btn')?.addEventListener('click', closeReportModal);
 
     populateSubjectFilters();
 }
@@ -1228,6 +1242,86 @@ async function loadUnresolvedReports() {
 
     } catch (err) {
         showPlainError(err.message || 'Failed to load unresolved reports.');
+    }
+}
+
+function openReportModal(targetUserId) {
+    if (!state.currentUser) {
+        return showToast('Please sign in to report a user.', 'error');
+    }
+
+    if (!targetUserId || targetUserId === state.currentUser.id) {
+        return showToast('You cannot report your own account.', 'error');
+    }
+
+    const modal = document.getElementById('report-user-modal');
+    const targetInput = document.getElementById('report-target-user-id');
+    const reasonInput = document.getElementById('report-reason-input');
+    const targetLabel = document.getElementById('report-target-label');
+
+    if (!modal || !targetInput || !reasonInput || !targetLabel) {
+        return showToast('Report form is unavailable.', 'error');
+    }
+
+    const resource = state.resources.find(r => r.user_id === targetUserId);
+    const username = resource?.username || 'this user';
+
+    targetInput.value = targetUserId;
+    targetLabel.textContent = `You are reporting @${username}.`;
+    reasonInput.value = '';
+
+    modal.classList.remove('hidden');
+    reasonInput.focus();
+}
+
+
+function closeReportModal() {
+    document.getElementById('report-user-modal')?.classList.add('hidden');
+    document.getElementById('report-user-form')?.reset();
+}
+
+
+async function submitUserReport() {
+    const targetUserId = document.getElementById('report-target-user-id')?.value;
+    const reason = document.getElementById('report-reason-input')?.value.trim();
+    const submitBtn = document.getElementById('report-submit-btn');
+
+    if (!state.currentUser) {
+        return showToast('Please sign in first.', 'error');
+    }
+
+    if (state.isDemoMode) {
+        return showToast('Reporting requires a connected Supabase account.', 'error');
+    }
+
+    if (!targetUserId || targetUserId === state.currentUser.id) {
+        return showToast('Invalid report target.', 'error');
+    }
+
+    if (!reason || reason.length < 5) {
+        return showToast('Please provide a reason for your report.', 'error');
+    }
+
+    try {
+        if (submitBtn) submitBtn.disabled = true;
+
+        const { error } = await state.supabase
+            .from('reports')
+            .insert({
+                reporter_id: state.currentUser.id,
+                target_user_id: targetUserId,
+                reason: reason
+            });
+
+        if (error) throw error;
+
+        closeReportModal();
+        showToast('Report submitted successfully.', 'success');
+
+    } catch (err) {
+        showPlainError(err.message || 'Failed to submit report.');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
     }
 }
 
