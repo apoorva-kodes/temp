@@ -196,6 +196,15 @@ function subscribeToIncomingMessages() {
                 const newMsg = payload.new;
                 if (!newMsg) return;
 
+                // If there is no conversation selected, remember the sender so
+                // the recipient's Inbox opens directly to this new conversation.
+                if (newMsg.receiver_id === state.currentUser.id && !state.selectedChatUserId) {
+                    state.selectedChatUserId = newMsg.sender_id;
+                    if (state.activeScreen === 'messages') {
+                        renderUsersListInMessages(state.allProfilesCache);
+                    }
+                }
+
                 // Append to the open chat thread (if it belongs to it)
                 appendLiveMessage(newMsg);
 
@@ -936,28 +945,49 @@ function updateBackButtonLabels() {
 }
 
 function updateStaffShellUI(screenName) {
+    const isStaff = state.isAdmin || state.isModerator;
     const title = document.getElementById('staff-sidebar-title');
-    if (title) title.textContent = state.adminViewActive ? 'Admin Controls' : 'Mod Controls';
 
+    if (title) {
+        title.textContent = isStaff
+            ? (state.adminViewActive ? 'Admin Controls' : 'Mod Controls')
+            : 'Messages';
+    }
+
+    // Keep staff-only controls hidden when an ordinary user opens the shared
+    // messages pane. Admin-only controls retain their original visibility rule.
     document.querySelectorAll('.staff-admin-only').forEach(el => {
-        el.classList.toggle('hidden', !state.adminViewActive);
+        el.classList.toggle('hidden', !isStaff || !state.adminViewActive);
     });
+
+    const reportsNav = document.getElementById('staff-nav-reports');
+    if (reportsNav) reportsNav.classList.toggle('hidden', !isStaff);
 
     const inactive = ['bg-slate-800', 'hover:bg-slate-700', 'text-slate-200', 'border-slate-700'];
     const active = ['bg-emerald-700', 'text-white', 'border-emerald-600'];
+
     [['staff-nav-reports', 'reports'], ['staff-nav-messages', 'messages']].forEach(([id, name]) => {
         const el = document.getElementById(id);
         if (!el) return;
+
         const on = screenName === name;
+
         inactive.forEach(c => el.classList.toggle(c, !on));
         active.forEach(c => el.classList.toggle(c, on));
     });
 }
 
 function switchScreen(screenName) {
-    if (STAFF_SCREENS.includes(screenName) && !state.isAdmin && !state.isModerator) {
+    // Admin Panel and Reports remain staff-only. The shared Messages pane is
+    // available to every signed-in user so recipients can read staff messages.
+    if (['admin-panel', 'reports'].includes(screenName) && !state.isAdmin && !state.isModerator) {
         showToast('Access denied: Staff permissions required.', 'error');
         screenName = 'feed';
+    }
+
+    if (screenName === 'messages' && !state.currentUser) {
+        showToast('Please sign in to view messages.', 'error');
+        screenName = 'auth';
     }
 
     if (screenName === 'feed') {
@@ -992,6 +1022,28 @@ function updateNavUI() {
         navSection?.classList.add('flex');
         document.getElementById('top-username-display').textContent = `@${state.currentProfile?.username || ''}`;
         document.getElementById('user-email-display').textContent = state.currentUser?.email || '';
+    }
+    
+    // Add an Inbox entry to the existing user navigation without requiring
+    // an index.html edit. The button is created only once.
+    if (navSection && !document.getElementById('user-messages-btn')) {
+        const inboxButton = document.createElement('button');
+        inboxButton.id = 'user-messages-btn';
+        inboxButton.type = 'button';
+        inboxButton.className = 'inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold transition-colors';
+        inboxButton.innerHTML = '<i class="fa-solid fa-inbox" aria-hidden="true"></i><span>Inbox</span>';
+        inboxButton.addEventListener('click', () => switchScreen('messages'));
+        navSection.appendChild(inboxButton);
+    }
+
+    const inboxButton = document.getElementById('user-messages-btn');
+    if (inboxButton) {
+        inboxButton.classList.toggle('hidden', !state.currentUser || ['auth', 'username-setup'].includes(state.activeScreen));
+
+        const isActive = state.activeScreen === 'messages';
+        inboxButton.classList.toggle('bg-emerald-700', isActive);
+        inboxButton.classList.toggle('border-emerald-600', isActive);
+        inboxButton.classList.toggle('text-white', isActive);
     }
 }
 
