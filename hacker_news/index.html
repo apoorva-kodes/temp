@@ -3,8 +3,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tech Headlines — Hacker News Top 5</title>
+  <title>Tech Headlines — Hacker News Top 10</title>
   <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <header>
+    <div class="header-title">
+      <span class="header-badge">HN Live</span>
+      <span>Tech Headlines — Top 10</span>
+    </div>
+  </header>
+
+  <div id="app">
+    <div class="story-card">Loading top 10 stories...</div>
+  </div>
 
   <script>
     async function fetchJson(url) {
@@ -12,7 +25,6 @@
       return response.json();
     }
 
-    // Helper: Strip HTML tags and return only the first N words as clean plain text
     function getSnippet(htmlString, wordLimit = 10) {
       const tempDiv = document.createElement('div');
       tempDiv.innerHTML = htmlString;
@@ -24,7 +36,6 @@
       return words.slice(0, wordLimit).join(' ') + '...';
     }
 
-    // Helper: Extract clean domain name from a URL
     function getDomain(url) {
       if (!url) return 'news.ycombinator.com';
       try {
@@ -34,7 +45,6 @@
       }
     }
 
-    // Helper: Convert Unix timestamp (seconds) to relative time
     function timeAgo(unixSeconds) {
       const secondsElapsed = Math.floor(Date.now() / 1000) - unixSeconds;
       const hours = Math.floor(secondsElapsed / 3600);
@@ -44,7 +54,6 @@
       return `${minutes}m ago`;
     }
 
-    // Helper: Build scaled SVG points ring
     function createPointsRing(score, maxScore) {
       const size = 56;
       const strokeWidth = 5;
@@ -65,7 +74,7 @@
       bgCircle.setAttribute('cx', center);
       bgCircle.setAttribute('cy', center);
       bgCircle.setAttribute('r', radius);
-      bgCircle.setAttribute('fill', '#fff7ed');
+      bgCircle.setAttribute('fill', '#fff3e0');
       bgCircle.setAttribute('stroke', '#fed7aa');
       bgCircle.setAttribute('stroke-width', strokeWidth);
 
@@ -74,7 +83,7 @@
       fgCircle.setAttribute('cy', center);
       fgCircle.setAttribute('r', radius);
       fgCircle.setAttribute('fill', 'none');
-      fgCircle.setAttribute('stroke', '#ff6600');
+      fgCircle.setAttribute('stroke', '#e65100');
       fgCircle.setAttribute('stroke-width', strokeWidth);
       fgCircle.setAttribute('stroke-dasharray', circumference);
       fgCircle.setAttribute('stroke-dashoffset', offset);
@@ -88,7 +97,7 @@
       text.setAttribute('dominant-baseline', 'central');
       text.setAttribute('font-size', '13');
       text.setAttribute('font-weight', '700');
-      text.setAttribute('fill', '#9a3412');
+      text.setAttribute('fill', '#111111');
       text.textContent = score;
 
       svg.appendChild(bgCircle);
@@ -98,21 +107,26 @@
       return svg;
     }
 
-    async function renderTopStories() {
-      const container = document.getElementById('stories-container');
+    async function renderStories() {
+      const app = document.getElementById('app');
 
       try {
         const storyIds = await fetchJson('https://hacker-news.firebaseio.com/v0/topstories.json');
-        const top5Ids = storyIds.slice(0, 5);
+        const top10Ids = storyIds.slice(0, 10);
 
-        const stories = await Promise.all(
-          top5Ids.map(id => fetchJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`))
+        const allStories = await Promise.all(
+          top10Ids.map(id => fetchJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`))
         );
 
-        const maxScore = Math.max(...stories.map(s => s.score || 0));
+        // Split into Top 5 (#1–#5) and Next 5 (#6–#10)
+        const top5Stories = allStories.slice(0, 5);
+        const next5Stories = allStories.slice(5, 10);
 
-        const storiesWithComments = await Promise.all(
-          stories.map(async (story) => {
+        // Scale points rings and fetch comment extracts for the TOP 5 stories
+        const maxScoreTop5 = Math.max(...top5Stories.map(s => s.score || 0));
+
+        const top5WithComments = await Promise.all(
+          top5Stories.map(async (story) => {
             const commentIds = (story.kids || []).slice(0, 3);
             const comments = await Promise.all(
               commentIds.map(cid => fetchJson(`https://hacker-news.firebaseio.com/v0/item/${cid}.json`))
@@ -122,9 +136,18 @@
           })
         );
 
-        container.innerHTML = '';
+        app.innerHTML = '';
 
-        storiesWithComments.forEach((story, index) => {
+        // --- SECTION 1: Top 5 Front-Page Grid (With Points Rings & Comment Snippets) ---
+        const topLabel = document.createElement('div');
+        topLabel.className = 'section-label';
+        topLabel.textContent = 'Top 5 Front Page';
+        app.appendChild(topLabel);
+
+        const topGrid = document.createElement('div');
+        topGrid.className = 'top-grid';
+
+        top5WithComments.forEach((story, index) => {
           const card = document.createElement('div');
           card.className = 'story-card';
 
@@ -134,7 +157,7 @@
           if (story.score && story.score > 0) {
             const ringWrapper = document.createElement('div');
             ringWrapper.className = 'points-ring-container';
-            ringWrapper.appendChild(createPointsRing(story.score, maxScore));
+            ringWrapper.appendChild(createPointsRing(story.score, maxScoreTop5));
             header.appendChild(ringWrapper);
           }
 
@@ -195,16 +218,66 @@
             card.appendChild(commentsBox);
           }
 
-          container.appendChild(card);
+          topGrid.appendChild(card);
         });
 
+        app.appendChild(topGrid);
+
+        // --- SECTION 2: Next 5 (#6–#10) Compact Wire Feed ---
+        const nextLabel = document.createElement('div');
+        nextLabel.className = 'section-label';
+        nextLabel.textContent = 'More Top Stories (#6 – #10)';
+        app.appendChild(nextLabel);
+
+        const wireList = document.createElement('div');
+        wireList.className = 'detailed-list';
+
+        next5Stories.forEach((story, index) => {
+          const card = document.createElement('div');
+          card.className = 'compact-card';
+
+          const topBar = document.createElement('div');
+          topBar.className = 'compact-top';
+
+          const rank = document.createElement('span');
+          rank.className = 'compact-rank';
+          rank.textContent = `#${index + 6}`;
+
+          const domain = document.createElement('span');
+          domain.className = 'domain-pill';
+          domain.textContent = getDomain(story.url);
+
+          topBar.appendChild(rank);
+          topBar.appendChild(domain);
+
+          const link = document.createElement('a');
+          link.className = 'compact-title';
+          link.textContent = story.title;
+          link.href = story.url || `https://news.ycombinator.com/item?id=${story.id}`;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+
+          const meta = document.createElement('div');
+          meta.className = 'compact-meta';
+          const points = story.score || 0;
+          const comments = story.descendants || 0;
+          meta.textContent = `${points} pts • ${comments} comments • ${timeAgo(story.time)}`;
+
+          card.appendChild(topBar);
+          card.appendChild(link);
+          card.appendChild(meta);
+          wireList.appendChild(card);
+        });
+
+        app.appendChild(wireList);
+
       } catch (error) {
-        container.innerHTML = '<div class="story-card">Failed to load stories. Check the console for details.</div>';
+        app.innerHTML = '<div class="story-card">Failed to load stories. Check the console for details.</div>';
         console.error('Error:', error);
       }
     }
 
-    renderTopStories();
+    renderStories();
   </script>
 
 </body>
