@@ -22,18 +22,10 @@
   <script>
     async function fetchJson(url) {
       const response = await fetch(url);
-      return response.json();
-    }
-
-    function getSnippet(htmlString, wordLimit = 10) {
-      const tempDiv = document.createElement('div');
-      tempDiv.innerHTML = htmlString;
-      const plainText = (tempDiv.textContent || tempDiv.innerText || '').trim();
-      const words = plainText.split(/\s+/);
-      if (words.length <= wordLimit) {
-        return plainText;
+      if (!response.ok) {
+        throw new Error(`HTTP error ${response.status}`);
       }
-      return words.slice(0, wordLimit).join(' ') + '...';
+      return response.json();
     }
 
     function getDomain(url) {
@@ -110,35 +102,20 @@
     async function renderStories() {
       const app = document.getElementById('app');
 
+      // Paste your deployed Supabase Edge Function URL below
+      const EDGE_FUNCTION_URL = 'https://zpppjwmhjwvmkywarzbe.supabase.co/functions/v1/get-hn-stories';
+
       try {
-        const storyIds = await fetchJson('https://hacker-news.firebaseio.com/v0/topstories.json');
-        const top10Ids = storyIds.slice(0, 10);
+        // Single request to your Edge Function (replaces 26 separate HN API calls)
+        const data = await fetchJson(EDGE_FUNCTION_URL);
+        const top5WithComments = data.top5 || [];
+        const next5Stories = data.next5 || [];
 
-        const allStories = await Promise.all(
-          top10Ids.map(id => fetchJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`))
-        );
-
-        // Split into Top 5 (#1–#5) and Next 5 (#6–#10)
-        const top5Stories = allStories.slice(0, 5);
-        const next5Stories = allStories.slice(5, 10);
-
-        // Scale points rings and fetch comment extracts for the TOP 5 stories
-        const maxScoreTop5 = Math.max(...top5Stories.map(s => s.score || 0));
-
-        const top5WithComments = await Promise.all(
-          top5Stories.map(async (story) => {
-            const commentIds = (story.kids || []).slice(0, 3);
-            const comments = await Promise.all(
-              commentIds.map(cid => fetchJson(`https://hacker-news.firebaseio.com/v0/item/${cid}.json`))
-            );
-            const validComments = comments.filter(c => c && !c.deleted && !c.dead && c.text);
-            return { ...story, loadedComments: validComments };
-          })
-        );
+        const maxScoreTop5 = Math.max(...top5WithComments.map(s => s.score || 0));
 
         app.innerHTML = '';
 
-        // --- SECTION 1: Top 5 Front-Page Grid (With Points Rings & Comment Snippets) ---
+        // --- SECTION 1: Top 5 Front-Page Grid ---
         const topLabel = document.createElement('div');
         topLabel.className = 'section-label';
         topLabel.textContent = 'Top 5 Front Page';
@@ -196,7 +173,7 @@
           header.appendChild(info);
           card.appendChild(header);
 
-          if (story.loadedComments.length > 0) {
+          if (story.loadedComments && story.loadedComments.length > 0) {
             const commentsBox = document.createElement('div');
             commentsBox.className = 'comments-container';
 
@@ -208,7 +185,8 @@
               authorSpan.className = 'comment-author';
               authorSpan.textContent = `${comment.by}:`;
 
-              const textNode = document.createTextNode(' ' + getSnippet(comment.text, 10));
+              // Uses the pre-formatted snippet returned by your Edge Function
+              const textNode = document.createTextNode(' ' + comment.snippet);
 
               snippetDiv.appendChild(authorSpan);
               snippetDiv.appendChild(textNode);
@@ -272,7 +250,7 @@
         app.appendChild(wireList);
 
       } catch (error) {
-        app.innerHTML = '<div class="story-card">Failed to load stories. Check the console for details.</div>';
+        app.innerHTML = '<div class="story-card">Failed to load stories from Edge Function. Check the console for details.</div>';
         console.error('Error:', error);
       }
     }

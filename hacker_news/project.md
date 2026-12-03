@@ -1,15 +1,15 @@
 # Tech Headlines — Hacker News Top 10
 
 **Date:** December 3, 2026  
-**Stack:** HTML5, CSS3, Vanilla JavaScript (ES6+), Hacker News Firebase REST API (`v0`)
+**Stack:** HTML5, CSS3, Vanilla JavaScript (ES6+), Supabase Edge Functions (Deno / TypeScript), PostgreSQL, Hacker News Firebase REST API (`v0`)
 
 ---
 
 ## Overview & Purpose
 
-**Tech Headlines** is a client-side web application that fetches, processes, and displays real-time technology news from the public Hacker News API without requiring backend servers, Edge Functions, or API keys.
+**Tech Headlines** is a full-stack web application that fetches, processes, persists, and displays real-time technology news from the public Hacker News API using a serverless **Supabase Edge Function** and **PostgreSQL** database.
 
-The application solves the multi-step data-fetching challenge inherent to the Hacker News API by chaining asynchronous HTTP `GET` requests (`fetch` + `Promise.all`) to resolve story IDs into full story objects and top-level comment threads. Visually, it transforms raw JSON data into a structured, editorial newspaper layout featuring:
+Previously, the frontend browser executed 26 individual HTTP requests directly against the Hacker News API on every page load. The architecture now offloads all external API aggregation, HTML sanitization, and comment snippet truncation to a Deno-based Edge Function (`get-hn-stories`), which logs a timestamped JSONB snapshot into a `public.hn_snapshots` Postgres table and serves a single consolidated payload to the browser. Visually, the frontend renders this data into an editorial newspaper layout featuring:
 
 * **Front-Page Lead Hierarchy (#1–#5):** Displays the top 5 stories in an asymmetric 12-column editorial grid, complete with proportionally scaled SVG points meters, domain badges, relative timestamps, and HTML-stripped, single-line comment previews.
 * **Wire Feed (#6–#10):** Displays the next 5 stories in a clean, two-column compact card layout with clamped headlines and metadata.
@@ -19,8 +19,10 @@ The application solves the multi-step data-fetching challenge inherent to the Ha
 
 ## Architecture & Key Files
 
-* **`index.html`:** Defines the semantic document structure (`<header>` masthead and `<div id="app">` mount point) and contains the client-side JavaScript responsible for concurrent API fetching, HTML sanitization/truncation, dynamic SVG ring generation, and DOM rendering.
+* **`index.html`:** Defines the semantic document structure (`<header>` masthead and `<div id="app">` mount point) and contains the client-side JavaScript that queries the Supabase Edge Function endpoint with a single `fetch` call, generates dynamic SVG points rings, and renders the DOM.
 * **`style.css`:** Implements the editorial newsprint aesthetic (`Newsreader` serif headlines paired with `Inter` UI metadata), responsive 12-column and 2-column CSS Grid layouts, hover states, and overflow protections.
+* **Supabase Edge Function (`get-hn-stories` / `index.ts`):** A Deno TypeScript serverless function that concurrently fetches the top 10 Hacker News story IDs, story metadata, and top 3 comments for the top 5 stories, strips HTML tags into 10-word snippets server-side, stores a snapshot in Postgres, and returns a CORS-enabled JSON response.
+* **Supabase PostgreSQL (`public.hn_snapshots`):** Stores historical JSONB snapshots (`id`, `fetched_at`, `stories`) of fetched front-page rankings with Row Level Security (RLS) enabled.
 
 ---
 
@@ -53,3 +55,9 @@ The application solves the multi-step data-fetching challenge inherent to the Ha
 * **v1.5 — Inverted Feature Hierarchy (`index.html`, `style.css`)**
   * Flipped the display priority so that ranks **#1–#5** (Front Page) receive the scaled SVG points rings and comment extract pull-quotes, while ranks **#6–#10** (Wire Feed) render as streamlined compact cards.
   * Adjusted the responsive single-column stacking breakpoint to `920px` to prevent horizontal cramping on the 3-column front-page row (`#3`–`#5`).
+
+* **v2.0 — Supabase Edge Function & Postgres Snapshot Integration (`index.ts`, `index.html`, SQL)**
+  * Created the `public.hn_snapshots` PostgreSQL table (`id`, `fetched_at`, `stories` JSONB) with Row Level Security (RLS) and a public read policy.
+  * Built and deployed the `get-hn-stories` Deno TypeScript Edge Function via the Supabase Dashboard, moving all 26 Hacker News API requests, HTML tag stripping, and 10-word comment truncation (`getSnippet`) onto the server.
+  * Configured the Edge Function with CORS headers and disabled **Enforce JWT Verification** so the static frontend can invoke the endpoint publicly without user authentication tokens.
+  * Refactored `index.html` to replace multi-step browser fetching with a single `fetchJson(EDGE_FUNCTION_URL)` call consuming the pre-formatted `top5`, `next5`, and `comment.snippet` payload.
