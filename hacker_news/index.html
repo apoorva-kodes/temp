@@ -13,6 +13,15 @@
       <span class="header-badge">HN Live</span>
       <span>Tech Headlines — Top 10</span>
     </div>
+    <div class="search-bar-wrapper">
+      <input
+        type="search"
+        id="search-input"
+        class="search-input"
+        placeholder="Search headlines, domains, or authors..."
+        aria-label="Search stories"
+      >
+    </div>
   </header>
 
   <div id="app">
@@ -46,8 +55,56 @@
       return `${minutes}m ago`;
     }
 
+    function categorizeStory(story) {
+      const title = (story.title || '').toLowerCase();
+      const domain = getDomain(story.url).toLowerCase();
+
+      if (title.startsWith('show hn')) return 'Show HN';
+      if (title.startsWith('ask hn') || title.startsWith('tell hn')) return 'Ask HN';
+      if (
+        domain.includes('github.com') ||
+        domain.includes('gitlab.com') ||
+        /\b(rust|python|linux|git|open[- ]source|compiler|kernel|api|database|sql)\b/i.test(title)
+      ) {
+        return 'Open Source & Dev';
+      }
+      return 'Tech & General';
+    }
+
+    async function fetchCategoryFeeds(existingIds) {
+      const endpoints = [
+        'https://hacker-news.firebaseio.com/v0/showstories.json',
+        'https://hacker-news.firebaseio.com/v0/askstories.json',
+        'https://hacker-news.firebaseio.com/v0/beststories.json'
+      ];
+
+      const idLists = await Promise.all(
+        endpoints.map(url => fetchJson(url).catch(() => []))
+      );
+
+      const candidateIds = [];
+      const seen = new Set(existingIds);
+
+      idLists.forEach(list => {
+        (list || []).slice(0, 6).forEach(id => {
+          if (!seen.has(id)) {
+            seen.add(id);
+            candidateIds.push(id);
+          }
+        });
+      });
+
+      const items = await Promise.all(
+        candidateIds.slice(0, 12).map(id =>
+          fetchJson(`https://hacker-news.firebaseio.com/v0/item/${id}.json`).catch(() => null)
+        )
+      );
+
+      return items.filter(item => item && item.title && !item.deleted && !item.dead);
+    }
+
     function createPointsRing(score, maxScore) {
-      const size = 60; // Slightly larger to comfortably fit two lines of text
+      const size = 56;
       const strokeWidth = 5;
       const center = size / 2;
       const radius = center - strokeWidth;
@@ -61,7 +118,6 @@
       svg.setAttribute('width', size);
       svg.setAttribute('height', size);
       svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
-      svg.setAttribute('aria-label', `${score} points`);
 
       const bgCircle = document.createElementNS(svgNS, 'circle');
       bgCircle.setAttribute('cx', center);
@@ -83,37 +139,55 @@
       fgCircle.setAttribute('stroke-linecap', 'round');
       fgCircle.setAttribute('transform', `rotate(-90 ${center} ${center})`);
 
-      // Numeric score (shifted slightly upward)
-      const scoreText = document.createElementNS(svgNS, 'text');
-      scoreText.setAttribute('x', center);
-      scoreText.setAttribute('y', center - 5);
-      scoreText.setAttribute('text-anchor', 'middle');
-      scoreText.setAttribute('dominant-baseline', 'central');
-      scoreText.setAttribute('font-size', '13');
-      scoreText.setAttribute('font-weight', '700');
-      scoreText.setAttribute('fill', '#111111');
-      scoreText.textContent = score;
-
-      // "PTS" label (positioned directly underneath)
-      const labelText = document.createElementNS(svgNS, 'text');
-      labelText.setAttribute('x', center);
-      labelText.setAttribute('y', center + 9);
-      labelText.setAttribute('text-anchor', 'middle');
-      labelText.setAttribute('dominant-baseline', 'central');
-      labelText.setAttribute('font-size', '8');
-      labelText.setAttribute('font-weight', '700');
-      labelText.setAttribute('letter-spacing', '0.06em');
-      labelText.setAttribute('fill', '#e65100');
-      labelText.textContent = 'PTS';
+      const text = document.createElementNS(svgNS, 'text');
+      text.setAttribute('x', center);
+      text.setAttribute('y', center);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('dominant-baseline', 'central');
+      text.setAttribute('font-size', '13');
+      text.setAttribute('font-weight', '700');
+      text.setAttribute('fill', '#111111');
+      text.textContent = score;
 
       svg.appendChild(bgCircle);
       svg.appendChild(fgCircle);
-      svg.appendChild(scoreText);
-      svg.appendChild(labelText);
+      svg.appendChild(text);
 
       return svg;
     }
-    
+
+    function applySearchFilter(query) {
+      const normalized = query.trim().toLowerCase();
+      const searchableCards = document.querySelectorAll('[data-search-text]');
+
+      searchableCards.forEach(card => {
+        const text = card.getAttribute('data-search-text') || '';
+        card.style.display = !normalized || text.includes(normalized) ? '' : 'none';
+      });
+
+      document.querySelectorAll('.category-group').forEach(group => {
+        const visibleItems = Array.from(group.querySelectorAll('.category-item')).filter(
+          item => item.style.display !== 'none'
+        );
+        group.style.display = visibleItems.length > 0 ? '' : 'none';
+      });
+
+      let emptyMsg = document.getElementById('search-empty-state');
+      const anyVisible = Array.from(searchableCards).some(card => card.style.display !== 'none');
+
+      if (!anyVisible && normalized) {
+        if (!emptyMsg) {
+          emptyMsg = document.createElement('div');
+          emptyMsg.id = 'search-empty-state';
+          emptyMsg.className = 'story-card';
+          document.getElementById('app').prepend(emptyMsg);
+        }
+        emptyMsg.textContent = `No stories matching "${query}".`;
+      } else if (emptyMsg) {
+        emptyMsg.remove();
+      }
+    }
+
     async function renderStories() {
       const app = document.getElementById('app');
 
@@ -125,6 +199,9 @@
         const data = await fetchJson(EDGE_FUNCTION_URL);
         const top5WithComments = data.top5 || [];
         const next5Stories = data.next5 || [];
+
+        const existingIds = [...top5WithComments, ...next5Stories].map(s => s.id);
+        const extraCategoryStories = await fetchCategoryFeeds(existingIds);
 
         const maxScoreTop5 = Math.max(...top5WithComments.map(s => s.score || 0));
 
@@ -142,6 +219,11 @@
         top5WithComments.forEach((story, index) => {
           const card = document.createElement('div');
           card.className = 'story-card';
+          const commentText = (story.loadedComments || []).map(c => `${c.by} ${c.snippet}`).join(' ');
+          card.setAttribute(
+            'data-search-text',
+            `${story.title} ${story.by} ${getDomain(story.url)} ${commentText}`.toLowerCase()
+          );
 
           const header = document.createElement('div');
           header.className = 'story-header';
@@ -228,6 +310,10 @@
         next5Stories.forEach((story, index) => {
           const card = document.createElement('div');
           card.className = 'compact-card';
+          card.setAttribute(
+            'data-search-text',
+            `${story.title} ${story.by || ''} ${getDomain(story.url)}`.toLowerCase()
+          );
 
           const topBar = document.createElement('div');
           topBar.className = 'compact-top';
@@ -264,11 +350,87 @@
 
         app.appendChild(wireList);
 
+        // --- SECTION 3: Other Stories Organized by Category ---
+        if (extraCategoryStories.length > 0) {
+          const catSectionLabel = document.createElement('div');
+          catSectionLabel.className = 'section-label category-section-label';
+          catSectionLabel.textContent = 'Other Stories by Category';
+          app.appendChild(catSectionLabel);
+
+          const grouped = {
+            'Show HN': [],
+            'Ask HN': [],
+            'Open Source & Dev': [],
+            'Tech & General': []
+          };
+
+          extraCategoryStories.forEach(story => {
+            const cat = categorizeStory(story);
+            grouped[cat].push(story);
+          });
+
+          const categoryGrid = document.createElement('div');
+          categoryGrid.className = 'category-grid';
+
+          Object.entries(grouped).forEach(([categoryName, stories]) => {
+            if (stories.length === 0) return;
+
+            const groupCard = document.createElement('div');
+            groupCard.className = 'category-group';
+
+            const groupHeader = document.createElement('div');
+            groupHeader.className = 'category-header';
+            groupHeader.textContent = categoryName;
+            groupCard.appendChild(groupHeader);
+
+            const list = document.createElement('ul');
+            list.className = 'category-list';
+
+            stories.forEach(story => {
+              const li = document.createElement('li');
+              li.className = 'category-item';
+              li.setAttribute(
+                'data-search-text',
+                `${categoryName} ${story.title} ${story.by || ''} ${getDomain(story.url)}`.toLowerCase()
+              );
+
+              const link = document.createElement('a');
+              link.className = 'category-item-title';
+              link.textContent = story.title;
+              link.href = story.url || `https://news.ycombinator.com/item?id=${story.id}`;
+              link.target = '_blank';
+              link.rel = 'noopener noreferrer';
+
+              const sub = document.createElement('div');
+              sub.className = 'category-item-meta';
+              sub.textContent = `${getDomain(story.url)} • ${story.score || 0} pts • ${story.descendants || 0} comments`;
+
+              li.appendChild(link);
+              li.appendChild(sub);
+              list.appendChild(li);
+            });
+
+            groupCard.appendChild(list);
+            categoryGrid.appendChild(groupCard);
+          });
+
+          app.appendChild(categoryGrid);
+        }
+
+        const searchInput = document.getElementById('search-input');
+        if (searchInput && searchInput.value) {
+          applySearchFilter(searchInput.value);
+        }
+
       } catch (error) {
         app.innerHTML = '<div class="story-card">Failed to load stories from Edge Function. Check the console for details.</div>';
         console.error('Error:', error);
       }
     }
+
+    document.getElementById('search-input').addEventListener('input', (e) => {
+      applySearchFilter(e.target.value);
+    });
 
     renderStories();
   </script>
