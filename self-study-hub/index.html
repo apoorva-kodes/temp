@@ -544,6 +544,59 @@
         <p id="loading-text" class="text-xs font-medium text-slate-300">Processing...</p>
     </div>
 
+    <!-- AI Study Hub Assistant Floating Button & Right-Third Drawer -->
+    <button id="ai-chatbot-toggle" type="button" onclick="toggleAiChatbot()" title="Open AP Study Hub AI Assistant" class="fixed bottom-5 right-5 z-50 w-14 h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-cyan-600 hover:from-emerald-500 hover:to-cyan-500 text-white shadow-2xl shadow-emerald-950/80 border border-emerald-400/30 flex items-center justify-center transition-all hover:scale-105 active:scale-95">
+        <i class="fa-solid fa-robot text-xl"></i>
+    </button>
+
+    <aside id="ai-chatbot-drawer" class="hidden fixed top-0 right-0 z-50 h-full w-full sm:w-1/2 lg:w-1/3 bg-slate-900/95 backdrop-blur-xl border-l border-slate-800 shadow-2xl flex flex-col">
+        <!-- Drawer Header -->
+        <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between bg-slate-950/70 shrink-0">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-emerald-600 to-cyan-600 flex items-center justify-center text-white shadow-md">
+                    <i class="fa-solid fa-robot text-base"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white">AP Hub AI Assistant</h3>
+                    <p class="text-[11px] text-emerald-400">App Guide • File Finder • Account Help</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <button type="button" onclick="clearAiChatHistory()" title="Clear Chat" class="p-2 text-slate-400 hover:text-slate-200 hover:bg-slate-800 rounded-xl text-xs transition-colors">
+                    <i class="fa-solid fa-rotate-right"></i>
+                </button>
+                <button type="button" onclick="toggleAiChatbot(false)" title="Close Assistant" class="p-2 text-slate-400 hover:text-rose-400 hover:bg-slate-800 rounded-xl text-sm transition-colors">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Quick Prompts Bar -->
+        <div class="px-4 py-2.5 border-b border-slate-800/80 bg-slate-950/40 flex flex-wrap gap-1.5 shrink-0">
+            <button type="button" onclick="sendAiQuickPrompt('How does AP Study Hub work?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] transition-colors">
+                How it works
+            </button>
+            <button type="button" onclick="sendAiQuickPrompt('Find AP Physics or Calculus files in the app')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] transition-colors">
+                Find study files
+            </button>
+            <button type="button" onclick="sendAiQuickPrompt('How do account navigation, reports, and suspensions work?')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-[11px] transition-colors">
+                Account & suspensions
+            </button>
+        </div>
+
+        <!-- Messages Feed -->
+        <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-4 space-y-3 text-xs"></div>
+
+        <!-- Input Area -->
+        <form id="ai-chat-form" class="p-4 border-t border-slate-800 bg-slate-950/70 flex items-center gap-2 shrink-0">
+            <input type="text" id="ai-chat-input" placeholder="Ask about files, navigation, or rules..." autocomplete="off" class="flex-1 px-3.5 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+            <button type="submit" id="ai-chat-send-btn" class="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-600 disabled:opacity-50 text-white text-xs font-semibold rounded-xl transition-colors flex items-center gap-1.5">
+                <span>Send</span>
+                <i class="fa-solid fa-paper-plane text-[10px]"></i>
+            </button>
+        </form>
+    </aside>
+
     <script src="config.js"></script>
     <script src="app.js"></script>
 

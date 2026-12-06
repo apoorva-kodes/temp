@@ -21,7 +21,10 @@ const state = {
     selectedChatUserId: null,
     allProfilesCache: [],
     realtimeChannel: null,
-    isNewSignupSession: false
+    isNewSignupSession: false,
+    aiChatOpen: false,
+    aiChatMessages: [],
+    aiChatBusy: false
 };
 
 const AP_SUBJECTS = [
@@ -45,6 +48,7 @@ const ALLOWED_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.
 
 document.addEventListener('DOMContentLoaded', async () => {
     initSupabaseClient();
+    initAiChatbot();
     setupEventListeners();
     await checkInitialSession();
 });
@@ -1083,6 +1087,11 @@ function setupEventListeners() {
 
     document.getElementById('report-cancel-btn')?.addEventListener('click', closeReportModal);
 
+    document.getElementById('ai-chat-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleAiChatSubmit();
+    });
+
     populateSubjectFilters();
 }
 
@@ -1536,4 +1545,259 @@ async function sendChatMessage() {
     } catch (err) {
         showPlainError(err.message);
     }
+}
+
+/* ==========================================================================
+   AI Study Hub Assistant (Supabase Edge Function + Local File Browser)
+   ========================================================================== */
+
+const AI_SYSTEM_GUIDE = `
+You are the built-in AI Assistant for AP Study Resource Hub.
+Be concise, friendly, and directly helpful.
+
+HOW THE APP WORKS:
+- Purpose: A study resource platform where students studying AP courses (AP Physics C: Mechanics & E&M, AP Calculus AB & BC, AP Chemistry, AP Biology, AP Computer Science A, AP US History, AP Statistics, AP Micro/Macroeconomics, AP World History, AP Environmental Science) upload, search, save, and share FRQs, College Board progress checks, practice problems, and notes.
+- Screens & Navigation:
+  1. Home Feed: Shows your "Saved Files" (starred resources) and "My Files" (files you uploaded), plus a search bar shortcut and "+ Add file" button. Click the "AP Study Hub" logo anytime to return Home.
+  2. Search & Filter Hub: Click the search bar on Home to search by keyword, title, filename, or tags, and filter by AP Subject pills.
+  3. Browse Community Resources: Button in the top navigation bar showing the 10 most recent uploads per AP subject.
+  4. Upload File (+ Add file): Upload JPG, PNG, WEBP, GIF, Video, Audio, or PDF files up to 25 MB with a title, AP subject, and comma-separated tags.
+  5. Inbox: Button in the top-right navigation bar for direct messaging with staff and community users in real time.
+
+ACCOUNT NAVIGATION, PRIVACY & SUSPENSIONS:
+- Sign-In & Onboarding: Supports Email + Password (8+ chars, uppercase, lowercase, number) or GitHub OAuth. First-time users must agree to the Privacy Policy and set a unique @username handle.
+- Saving & Managing Files: Click the star icon on any resource card to save/unsave it to your Home feed. You can delete your own uploads with the trash icon.
+- Reporting & Moderation: Every file card from another user has a "Report" button. Moderators and Admins review unresolved reports in the Staff panel, can message users directly, and can remove violating content.
+- Account Suspension / Bans: Repeated or severe violations of community rules (such as inappropriate content, spam, or copyrighted/malicious uploads) result in review by Moderators/Admins and account suspension or profile deletion (ban) by an Admin. If a user has questions about a warning, flag, or suspension, they can check their Inbox for staff messages or message a staff member directly.
+`.trim();
+
+function initAiChatbot() {
+    if (state.aiChatMessages.length === 0) {
+        state.aiChatMessages = [{
+            role: 'model',
+            text: 'Hi! I am the AP Study Hub Assistant. I can help you find study files in the app, explain how uploading/searching works, or guide you through account navigation, reports, and suspensions.'
+        }];
+    }
+    renderAiChatMessages();
+}
+
+function toggleAiChatbot(forceState) {
+    state.aiChatOpen = typeof forceState === 'boolean' ? forceState : !state.aiChatOpen;
+    const drawer = document.getElementById('ai-chatbot-drawer');
+    const toggleBtn = document.getElementById('ai-chatbot-toggle');
+    if (!drawer || !toggleBtn) return;
+
+    drawer.classList.toggle('hidden', !state.aiChatOpen);
+    toggleBtn.classList.toggle('hidden', state.aiChatOpen);
+
+    if (state.aiChatOpen) {
+        renderAiChatMessages();
+        document.getElementById('ai-chat-input')?.focus();
+    }
+}
+
+function clearAiChatHistory() {
+    state.aiChatMessages = [{
+        role: 'model',
+        text: 'Conversation cleared. How can I help you navigate AP Study Hub or find study files?'
+    }];
+    renderAiChatMessages();
+}
+
+function sendAiQuickPrompt(promptText) {
+    const input = document.getElementById('ai-chat-input');
+    if (!input) return;
+    input.value = promptText;
+    handleAiChatSubmit();
+}
+
+function buildAppFileCatalogContext(userQuery) {
+    const files = state.resources || [];
+    if (!files.length) {
+        return 'APP FILE CATALOG: No files are currently loaded in the session (user may not be signed in yet, or no files have been uploaded).';
+    }
+
+    const q = (userQuery || '').toLowerCase();
+    const keywords = q.split(/[^a-z0-9]+/).filter(w => w.length > 2);
+
+    const scored = files.map(f => {
+        const haystack = `${f.title} ${f.subject} ${f.file_name} ${(f.tags || []).join(' ')} ${f.username}`.toLowerCase();
+        const score = keywords.reduce((acc, kw) => acc + (haystack.includes(kw) ? 1 : 0), 0);
+        return { file: f, score };
+    });
+
+    scored.sort((a, b) => b.score - a.score);
+    const topMatches = scored.slice(0, 25).map(({ file: f }) => ({
+        id: f.id,
+        title: f.title,
+        subject: f.subject,
+        tags: f.tags || [],
+        file_name: f.file_name,
+        uploaded_by: `@${f.username}`,
+        is_saved_by_user: state.savedFileIds.includes(f.id)
+    }));
+
+    return `APP FILE CATALOG (${files.length} total files available; showing top ${topMatches.length} relevant files):\n${JSON.stringify(topMatches, null, 2)}`;
+}
+
+function renderAiChatMessages() {
+    const container = document.getElementById('ai-chat-messages');
+    if (!container) return;
+
+    container.innerHTML = state.aiChatMessages.map(msg => {
+        const isUser = msg.role === 'user';
+        const formattedText = escapeHTML(msg.text).replace(/\n/g, '<br>');
+
+        let filesHTML = '';
+        if (!isUser && Array.isArray(msg.matchedFiles) && msg.matchedFiles.length > 0) {
+            filesHTML = `
+                <div class="mt-2.5 pt-2 border-t border-slate-700/70 space-y-1.5">
+                    <p class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Matching App Files</p>
+                    ${msg.matchedFiles.map(f => `
+                        <div class="p-2 rounded-xl bg-slate-900/90 border border-slate-700/80 flex items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-100 truncate">${escapeHTML(f.title)}</p>
+                                <p class="text-[10px] text-cyan-300 truncate">${escapeHTML(f.subject)} • @${escapeHTML(f.username)}</p>
+                            </div>
+                            <button type="button" onclick="openResourceFromAi('${escapeHTML(f.title)}')" class="shrink-0 px-2 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[10px] font-semibold">
+                                View
+                            </button>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
+
+        return `
+            <div class="flex ${isUser ? 'justify-end' : 'justify-start'}">
+                <div class="max-w-[88%] px-3.5 py-2.5 rounded-2xl leading-relaxed ${
+                    isUser
+                        ? 'bg-emerald-700 text-white rounded-br-sm'
+                        : 'bg-slate-800/90 text-slate-200 border border-slate-700/70 rounded-bl-sm'
+                }">
+                    <div>${formattedText}</div>
+                    ${filesHTML}
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    if (state.aiChatBusy) {
+        container.innerHTML += `
+            <div class="flex justify-start">
+                <div class="px-3.5 py-2.5 rounded-2xl bg-slate-800/90 border border-slate-700/70 text-slate-400 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i>
+                    <span>Thinking...</span>
+                </div>
+            </div>
+        `;
+    }
+
+    container.scrollTop = container.scrollHeight;
+}
+
+function openResourceFromAi(titleQuery) {
+    if (!state.currentUser) {
+        showToast('Sign in first to browse and download files.', 'info');
+        return;
+    }
+    state.searchQuery = titleQuery;
+    state.selectedSubject = 'ALL';
+    const searchInput = document.getElementById('dedicated-search-input');
+    if (searchInput) searchInput.value = titleQuery;
+    populateSubjectFilters();
+    switchScreen('search');
+    renderSearchView();
+}
+
+function findMatchingAppFilesForDisplay(userText) {
+    const q = (userText || '').toLowerCase();
+    const fileIntent = /(find|search|file|pdf|note|frq|physics|calc|chem|bio|history|stats|econ|cs|resource|study|download)/i.test(q);
+    if (!fileIntent || !state.resources.length) return [];
+
+    const stopWords = new Set(['find', 'search', 'file', 'files', 'the', 'for', 'and', 'with', 'app', 'any', 'show', 'me', 'in']);
+    const keywords = q.split(/[^a-z0-9]+/).filter(w => w.length > 2 && !stopWords.has(w));
+    if (!keywords.length) return state.resources.slice(0, 3);
+
+    return state.resources
+        .filter(r => {
+            const hay = `${r.title} ${r.subject} ${r.file_name} ${(r.tags || []).join(' ')}`.toLowerCase();
+            return keywords.some(kw => hay.includes(kw));
+        })
+        .slice(0, 4);
+}
+
+async function handleAiChatSubmit() {
+    const input = document.getElementById('ai-chat-input');
+    const sendBtn = document.getElementById('ai-chat-send-btn');
+    const prompt = input ? input.value.trim() : '';
+    if (!prompt || state.aiChatBusy) return;
+
+    input.value = '';
+    state.aiChatMessages.push({ role: 'user', text: prompt });
+    state.aiChatBusy = true;
+    if (sendBtn) sendBtn.disabled = true;
+    renderAiChatMessages();
+
+    const matchedFiles = findMatchingAppFilesForDisplay(prompt);
+
+    try {
+        const replyText = await requestAiAssistantReply(prompt);
+        state.aiChatMessages.push({
+            role: 'model',
+            text: replyText,
+            matchedFiles
+        });
+    } catch (err) {
+        state.aiChatMessages.push({
+            role: 'model',
+            text: `I couldn't reach the AI Edge Function (${err.message}). Make sure your Supabase Edge Function "ai-integration" is deployed with your Google API key secret.`
+        });
+    } finally {
+        state.aiChatBusy = false;
+        if (sendBtn) sendBtn.disabled = false;
+        renderAiChatMessages();
+    }
+}
+
+async function requestAiAssistantReply(latestUserPrompt) {
+    // Ensure files are loaded if user is signed in and resources haven't been fetched yet
+    if (state.currentUser && state.resources.length === 0 && !state.isDemoMode && state.supabase) {
+        await loadResources();
+    }
+
+    const userContext = state.currentUser
+        ? `CURRENT USER: Signed in as @${state.currentProfile?.username || 'student'} (Admin: ${state.isAdmin}, Moderator: ${state.isModerator}, Active Screen: ${state.activeScreen}).`
+        : 'CURRENT USER: Not signed in (currently on Auth screen).';
+
+    const catalogContext = buildAppFileCatalogContext(latestUserPrompt);
+    const systemInstruction = `${AI_SYSTEM_GUIDE}\n\n${userContext}\n\n${catalogContext}`;
+
+    // Send recent conversation turns (excluding the initial static greeting)
+    const conversationHistory = state.aiChatMessages
+        .slice(1)
+        .slice(-10)
+        .map(m => ({
+            role: m.role === 'user' ? 'user' : 'model',
+            text: m.text
+        }));
+
+    if (state.supabase && !state.isDemoMode) {
+        const { data, error } = await state.supabase.functions.invoke('ai-integration', {
+            body: {
+                systemInstruction,
+                messages: conversationHistory
+            }
+        });
+        if (error) throw new Error(error.message || 'Edge Function error');
+        if (data?.error) throw new Error(data.error);
+        if (data?.reply) return data.reply;
+    }
+
+    // Fallback for Demo Mode when Supabase is not configured
+    const matches = findMatchingAppFilesForDisplay(latestUserPrompt);
+    if (matches.length > 0) {
+        return `Demo Mode is active. I found ${matches.length} matching file(s) in the app catalog below. Click "View" on any card to open it in Search.`;
+    }
+    return 'Demo Mode is active. Connect your Supabase project and deploy the "ai-integration" Edge Function with your Google Gemini secret key to enable live AI responses.';
 }
