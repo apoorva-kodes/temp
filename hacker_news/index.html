@@ -47,7 +47,7 @@
     }
 
     function createPointsRing(score, maxScore) {
-      const size = 56;
+      const size = 60; // Slightly larger to comfortably fit two lines of text
       const strokeWidth = 5;
       const center = size / 2;
       const radius = center - strokeWidth;
@@ -61,6 +61,7 @@
       svg.setAttribute('width', size);
       svg.setAttribute('height', size);
       svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+      svg.setAttribute('aria-label', `${score} points`);
 
       const bgCircle = document.createElementNS(svgNS, 'circle');
       bgCircle.setAttribute('cx', center);
@@ -82,23 +83,37 @@
       fgCircle.setAttribute('stroke-linecap', 'round');
       fgCircle.setAttribute('transform', `rotate(-90 ${center} ${center})`);
 
-      const text = document.createElementNS(svgNS, 'text');
-      text.setAttribute('x', center);
-      text.setAttribute('y', center);
-      text.setAttribute('text-anchor', 'middle');
-      text.setAttribute('dominant-baseline', 'central');
-      text.setAttribute('font-size', '13');
-      text.setAttribute('font-weight', '700');
-      text.setAttribute('fill', '#111111');
-      text.textContent = score;
+      // Numeric score (shifted slightly upward)
+      const scoreText = document.createElementNS(svgNS, 'text');
+      scoreText.setAttribute('x', center);
+      scoreText.setAttribute('y', center - 5);
+      scoreText.setAttribute('text-anchor', 'middle');
+      scoreText.setAttribute('dominant-baseline', 'central');
+      scoreText.setAttribute('font-size', '13');
+      scoreText.setAttribute('font-weight', '700');
+      scoreText.setAttribute('fill', '#111111');
+      scoreText.textContent = score;
+
+      // "PTS" label (positioned directly underneath)
+      const labelText = document.createElementNS(svgNS, 'text');
+      labelText.setAttribute('x', center);
+      labelText.setAttribute('y', center + 9);
+      labelText.setAttribute('text-anchor', 'middle');
+      labelText.setAttribute('dominant-baseline', 'central');
+      labelText.setAttribute('font-size', '8');
+      labelText.setAttribute('font-weight', '700');
+      labelText.setAttribute('letter-spacing', '0.06em');
+      labelText.setAttribute('fill', '#e65100');
+      labelText.textContent = 'PTS';
 
       svg.appendChild(bgCircle);
       svg.appendChild(fgCircle);
-      svg.appendChild(text);
+      svg.appendChild(scoreText);
+      svg.appendChild(labelText);
 
       return svg;
     }
-
+    
     async function renderStories() {
       const app = document.getElementById('app');
 

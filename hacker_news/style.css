@@ -149,8 +149,8 @@ header {
 
 .points-ring-container {
   flex-shrink: 0;
-  width: 56px;
-  height: 56px;
+  width: 60px;
+  height: 60px;
 }
 
 .story-info {
