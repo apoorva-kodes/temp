@@ -1629,13 +1629,20 @@ function buildAppFileCatalogContext(userQuery) {
     return `APP FILE CATALOG (${files.length} total files available; showing top ${topMatches.length} relevant files):\n${JSON.stringify(topMatches, null, 2)}`;
 }
 
+function formatAiMessageText(rawText) {
+    let safe = escapeHTML(rawText);
+    safe = safe.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+    safe = safe.replace(/\*(.+?)\*/g, '<em>$1</em>');
+    return safe.replace(/\n/g, '<br>');
+}
+
 function renderAiChatMessages() {
     const container = document.getElementById('ai-chat-messages');
     if (!container) return;
 
     container.innerHTML = state.aiChatMessages.map(msg => {
         const isUser = msg.role === 'user';
-        const formattedText = escapeHTML(msg.text).replace(/\n/g, '<br>');
+        const formattedText = formatAiMessageText(msg.text);
 
         let filesHTML = '';
         if (!isUser && Array.isArray(msg.matchedFiles) && msg.matchedFiles.length > 0) {
