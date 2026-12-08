@@ -1553,29 +1553,18 @@ async function sendChatMessage() {
 
 const AI_SYSTEM_GUIDE = `
 You are the built-in AI Assistant for AP Study Resource Hub.
-Be concise, friendly, and directly helpful.
+Be concise, friendly, and directly helpful, strictly following the verified role permissions provided by the server.
 
-HOW THE APP WORKS:
-- Purpose: A study resource platform where students studying AP courses (AP Physics C: Mechanics & E&M, AP Calculus AB & BC, AP Chemistry, AP Biology, AP Computer Science A, AP US History, AP Statistics, AP Micro/Macroeconomics, AP World History, AP Environmental Science) upload, search, save, and share FRQs, College Board progress checks, practice problems, and notes.
-- Screens & Navigation:
-  1. Home Feed: Shows your "Saved Files" (starred resources) and "My Files" (files you uploaded), plus a search bar shortcut and "+ Add file" button. Click the "AP Study Hub" logo anytime to return Home.
-  2. Search & Filter Hub: Click the search bar on Home to search by keyword, title, filename, or tags, and filter by AP Subject pills.
-  3. Browse Community Resources: Button in the top navigation bar showing the 10 most recent uploads per AP subject.
-  4. Upload File (+ Add file): Upload JPG, PNG, WEBP, GIF, Video, Audio, or PDF files up to 25 MB with a title, AP subject, and comma-separated tags.
-  5. Inbox: Button in the top-right navigation bar for direct messaging with staff and community users in real time.
-
-ACCOUNT NAVIGATION, PRIVACY & SUSPENSIONS:
+ACCOUNT NAVIGATION & PRIVACY:
 - Sign-In & Onboarding: Supports Email + Password (8+ chars, uppercase, lowercase, number) or GitHub OAuth. First-time users must agree to the Privacy Policy and set a unique @username handle.
-- Saving & Managing Files: Click the star icon on any resource card to save/unsave it to your Home feed. You can delete your own uploads with the trash icon.
-- Reporting & Moderation: Every file card from another user has a "Report" button. Moderators and Admins review unresolved reports in the Staff panel, can message users directly, and can remove violating content.
-- Account Suspension / Bans: Repeated or severe violations of community rules (such as inappropriate content, spam, or copyrighted/malicious uploads) result in review by Moderators/Admins and account suspension or profile deletion (ban) by an Admin. If a user has questions about a warning, flag, or suspension, they can check their Inbox for staff messages or message a staff member directly.
+- Account Suspension / Bans: Repeated or severe violations of community rules result in review by staff and account suspension or profile deletion by an Admin. Users with questions about a warning, flag, or suspension can check their Inbox for staff messages or message a staff member directly.
 `.trim();
 
 function initAiChatbot() {
     if (state.aiChatMessages.length === 0) {
         state.aiChatMessages = [{
             role: 'model',
-            text: 'Hi! I am the AP Study Hub Assistant. I can help you find study files in the app, explain how uploading/searching works, or guide you through account navigation, reports, and suspensions.'
+            text: 'Hi! I am the AP Study Hub Assistant. I can help you find study files in the app, explain how uploading/searching works, or guide you through account features available to your role.'
         }];
     }
     renderAiChatMessages();
@@ -1751,7 +1740,7 @@ async function handleAiChatSubmit() {
     } catch (err) {
         state.aiChatMessages.push({
             role: 'model',
-            text: `I couldn't reach the AI Edge Function (${err.message}). Make sure your Supabase Edge Function "ai-integration" is deployed with your Google API key secret.`
+            text: `I couldn't reach the AI Edge Function (${err.message}). Make sure your Supabase Edge Function "ai-integration" is deployed with your Anthropic secret key ("build_with_ai_key").`
         });
     } finally {
         state.aiChatBusy = false;
@@ -1767,8 +1756,8 @@ async function requestAiAssistantReply(latestUserPrompt) {
     }
 
     const userContext = state.currentUser
-        ? `CURRENT USER: Signed in as @${state.currentProfile?.username || 'student'} (Admin: ${state.isAdmin}, Moderator: ${state.isModerator}, Active Screen: ${state.activeScreen}).`
-        : 'CURRENT USER: Not signed in (currently on Auth screen).';
+        ? `CURRENT SESSION: Signed in as @${state.currentProfile?.username || 'student'} (Active Screen: ${state.activeScreen}).`
+        : 'CURRENT SESSION: Not signed in (currently on Auth screen).';
 
     const catalogContext = buildAppFileCatalogContext(latestUserPrompt);
     const systemInstruction = `${AI_SYSTEM_GUIDE}\n\n${userContext}\n\n${catalogContext}`;
@@ -1789,7 +1778,16 @@ async function requestAiAssistantReply(latestUserPrompt) {
                 messages: conversationHistory
             }
         });
-        if (error) throw new Error(error.message || 'Edge Function error');
+        if (error) {
+            let detailedMessage = error.message || 'Edge Function error';
+            if (error.context && typeof error.context.json === 'function') {
+                try {
+                    const errBody = await error.context.json();
+                    if (errBody?.error) detailedMessage = errBody.error;
+                } catch (_) { /* ignore parse errors */ }
+            }
+            throw new Error(detailedMessage);
+        }
         if (data?.error) throw new Error(data.error);
         if (data?.reply) return data.reply;
     }
@@ -1799,5 +1797,5 @@ async function requestAiAssistantReply(latestUserPrompt) {
     if (matches.length > 0) {
         return `Demo Mode is active. I found ${matches.length} matching file(s) in the app catalog below. Click "View" on any card to open it in Search.`;
     }
-    return 'Demo Mode is active. Connect your Supabase project and deploy the "ai-integration" Edge Function with your Google Gemini secret key to enable live AI responses.';
+    return 'Demo Mode is active. Connect your Supabase project and deploy the "ai-integration" Edge Function with your Anthropic secret key ("build_with_ai_key") to enable live AI responses.';
 }
