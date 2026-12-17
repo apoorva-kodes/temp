@@ -600,6 +600,48 @@
     <script src="config.js"></script>
     <script src="app.js"></script>
 
+    <!-- Edit Resource Modal -->
+    <div id="edit-resource-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
+        <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
+                <h2 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-pen-to-square text-emerald-400"></i> Edit Post
+                </h2>
+                <button type="button" onclick="closeEditResourceModal()" class="text-slate-400 hover:text-slate-200 text-sm">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="edit-resource-form" class="space-y-4">
+                <input type="hidden" id="edit-res-id">
+
+                <div>
+                    <label for="edit-res-title-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Resource Title *</label>
+                    <input type="text" id="edit-res-title-input" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600">
+                </div>
+
+                <div>
+                    <label for="edit-res-subject-select" class="block text-xs font-semibold text-slate-300 mb-1.5">AP Subject *</label>
+                    <select id="edit-res-subject-select" required class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600"></select>
+                </div>
+
+                <div>
+                    <label for="edit-res-tags-input" class="block text-xs font-semibold text-slate-300 mb-1.5">Tags (Comma Separated)</label>
+                    <input type="text" id="edit-res-tags-input" placeholder="e.g. FRQ, Gauss Law, Notes" class="w-full px-3.5 py-2.5 bg-slate-950 border border-slate-700 rounded-xl text-sm text-slate-100 focus:outline-none focus:border-emerald-600">
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditResourceModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
+                        Cancel
+                    </button>
+                    <button type="submit" id="edit-res-submit-btn" class="px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-semibold disabled:opacity-50">
+                        Save Changes
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- Report User Modal -->
     <div id="report-user-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-4">
         <div class="w-full max-w-md rounded-2xl border border-slate-700 bg-slate-900 p-5 shadow-xl">

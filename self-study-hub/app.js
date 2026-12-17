@@ -792,6 +792,87 @@ async function handleResourceUpload({ title, subject, tags, file }) {
     }
 }
 
+function openEditResourceModal(resourceId) {
+    const resource = state.resources.find(r => r.id === resourceId);
+    if (!resource) return;
+
+    const isOwner = state.currentUser && (resource.user_id === state.currentUser.id || (state.isDemoMode && resource.username === state.currentProfile?.username));
+    if (!isOwner) {
+        return showToast('You can only edit your own posts.', 'error');
+    }
+
+    const modal = document.getElementById('edit-resource-modal');
+    const idInput = document.getElementById('edit-res-id');
+    const titleInput = document.getElementById('edit-res-title-input');
+    const subjectSelect = document.getElementById('edit-res-subject-select');
+    const tagsInput = document.getElementById('edit-res-tags-input');
+
+    if (!modal || !idInput || !titleInput || !subjectSelect || !tagsInput) return;
+
+    idInput.value = resource.id;
+    titleInput.value = resource.title || '';
+    subjectSelect.value = resource.subject || AP_SUBJECTS[0];
+    tagsInput.value = Array.isArray(resource.tags) ? resource.tags.join(', ') : (resource.tags || '');
+
+    modal.classList.remove('hidden');
+    titleInput.focus();
+}
+
+function closeEditResourceModal() {
+    document.getElementById('edit-resource-modal')?.classList.add('hidden');
+    document.getElementById('edit-resource-form')?.reset();
+}
+
+async function handleEditResourceSubmit() {
+    const id = document.getElementById('edit-res-id')?.value;
+    const title = document.getElementById('edit-res-title-input')?.value.trim();
+    const subject = document.getElementById('edit-res-subject-select')?.value;
+    const tagsRaw = document.getElementById('edit-res-tags-input')?.value || '';
+    const submitBtn = document.getElementById('edit-res-submit-btn');
+
+    if (!id || !title || !subject) {
+        return showToast('Please fill out the title and subject.', 'error');
+    }
+
+    const resource = state.resources.find(r => r.id === id);
+    const isOwner = resource && state.currentUser && (resource.user_id === state.currentUser.id || (state.isDemoMode && resource.username === state.currentProfile?.username));
+    if (!isOwner) {
+        return showToast('You can only edit your own posts.', 'error');
+    }
+
+    const tags = tagsRaw.split(',').map(t => t.trim()).filter(Boolean);
+
+    if (state.isDemoMode) {
+        state.demoResources = state.demoResources.map(r => r.id === id ? { ...r, title, subject, tags } : r);
+        saveDemoResources();
+        state.resources = state.resources.map(r => r.id === id ? { ...r, title, subject, tags } : r);
+        closeEditResourceModal();
+        renderAllViews();
+        showToast('Post updated!', 'success');
+        return;
+    }
+
+    try {
+        if (submitBtn) submitBtn.disabled = true;
+        const { error } = await state.supabase
+            .from('resources')
+            .update({ title, subject, tags })
+            .eq('id', id)
+            .eq('user_id', state.currentUser.id);
+
+        if (error) throw error;
+
+        state.resources = state.resources.map(r => r.id === id ? { ...r, title, subject, tags } : r);
+        closeEditResourceModal();
+        renderAllViews();
+        showToast('Post updated successfully!', 'success');
+    } catch (error) {
+        showPlainError(error.message || 'Failed to update post.');
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+}
+
 async function handleDeleteResource(resourceId, filePath) {
     if (state.isDemoMode) {
         state.demoResources = state.demoResources.filter(r => r.id !== resourceId);
@@ -864,6 +945,8 @@ function renderSingleFileCard(item) {
                             <i class="fa-solid fa-flag mr-1"></i>Report
                         </button>
                     ` : ''}
+
+                    ${isOwner ? `<button type="button" onclick="openEditResourceModal('${item.id}')" title="Edit post" class="p-1 text-cyan-400 hover:bg-cyan-950/60 rounded-lg"><i class="fa-solid fa-pen-to-square"></i></button>` : ''}
 
                     ${(isOwner || state.isAdmin || state.isModerator) ? `<button onclick="confirmDeleteResource('${item.id}', '${escapeHTML(item.file_path || '')}')" class="p-1 text-rose-400 hover:bg-rose-950/60 rounded-lg"><i class="fa-solid fa-trash-can"></i></button>` : ''}
                 </div>
@@ -1073,6 +1156,11 @@ function setupEventListeners() {
         });
     });
 
+    document.getElementById('edit-resource-form')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        handleEditResourceSubmit();
+    });
+
     document.getElementById('msg-input')?.addEventListener('keypress', (e) => {
         if (e.key === 'Enter') {
             e.preventDefault();
@@ -1098,8 +1186,10 @@ function setupEventListeners() {
 function populateSubjectFilters() {
     const container = document.getElementById('subject-pills-container');
     const selectDropdown = document.getElementById('res-subject-select');
+    const editSelectDropdown = document.getElementById('edit-res-subject-select');
 
     if (selectDropdown) selectDropdown.innerHTML = AP_SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('');
+    if (editSelectDropdown) editSelectDropdown.innerHTML = AP_SUBJECTS.map(s => `<option value="${s}">${s}</option>`).join('');
 
     if (container) {
         const allSubjects = ['ALL', ...AP_SUBJECTS];
